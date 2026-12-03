@@ -1,59 +1,60 @@
-# ⚡ CorePulse v1.1.1 - Feature & UI Polish Release / Özellik & Arayüz Güncellemesi
+# ⚡ CorePulse v1.2.4 - System Tray, Auto-Start, Single-Instance, Smart Upgrade & Live Status Footer / Sistem Tepsisi, Başlangıç, Tekil Çalışma, Akıllı Güncelleme & Canlı Durum Çubuğu
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.1.1 Sürüm Notları:**  
-Bu güncelleme, Standby RAM temizleyicisini tamamen **"Saf Standby"** (takılmasız / stutter-free) moduna taşır, sistem tepsisine kalıcı ayarlı **Otomatik Standby RAM Temizliği** ekler ve pencere alt kenarına ince, modern bir durum çubuğu (status footer) kazandırır.
+**CorePulse v1.2.4 Sürüm Notları:**  
+Bu güncelleme; kurulum sonrası otomatik sistem tepsisi başlatma, Windows açılışında UAC sormadan otomatik başlatma (varsayılan açık), tekil çalışma (single-instance) koruması, güncellemede açık uygulamayı otomatik kapatma, akıllı kısayol/simge yenileme ve gerçek zamanlı durum izleyen alt durum çubuğunu getirir.
 
-#### ✨ Yeni Özellikler & Arayüz İyileştirmeleri:
-* **İnce Alt Durum Çubuğu (Slim Status Footer & App Shell):**
-  * Pencere yapısı sabit üst başlık + kaydırılabilir içerik alanı + sabit ince alt durum çubuğu (`26px`) olacak şekilde güncellendi; kaydırma sırasında alt kartların pencere kenarında aniden kesilmiş gibi görünmesi engellendi.
-  * Sol tarafta canlı durum göstergesi (`● Canlı • v1.1.1`), sağ tarafta zarif **`Powered by LuckyStrike`** imzası eklendi.
-* **Otomatik Standby RAM Temizliği (Sistem Tepsisi Menüsü):**
-  * Saat yanındaki CorePulse sistem tepsisi simgesine sağ tıklandığında `⚡ Standby Bellek Temizle` seçeneğinin hemen altında tek tıkla açılıp kapatılabilen **Otomatik Standby Temizliği** eklendi (varsayılan olarak **Kapalı** başlar).
-  * **Gerçek Boş (Free + Zero) RAM Takibi:** Windows NT çekirdek API'si (`NtQuerySystemInformation` / `SystemMemoryListInformation`) ile gerçek boş RAM yüzdesi izlenir. Boş RAM toplam fiziksel RAM'in belirlenen eşiğinin altına düştüğünde (varsayılan **`%5`**) yalnızca Standby önbelleği arka planda sessizce temizlenir.
-  * **Manuel Özelleştirilebilir Eşik (`%1 - %50`) & Kalıcı Hafıza:** Hazır yüzdeler (`%3`, `%5`, `%10`, `%15`, `%20`) veya **✏️ Özel Yüzde Gir...** penceresiyle eşik değeri manuel olarak değiştirilebilir. Açık/Kapalı durumu ve seçilen yüzde değeri `%LocalAppData%\CorePulse\config.json` dosyasında saklanır; uygulama kapatılıp açılsa da ayarlar korunur.
-  * **Akıllı Koruma (Anti-Thrashing):** Yalnızca anlamlı miktarda Standby önbelleği biriktiğinde (≥ 256 MB) ve 15 saniyelik bekleme süresiyle (cooldown) çalışarak gereksiz sistem çağrılarını engeller.
-
-#### 🔧 İyileştirmeler & Düzeltmeler:
-* **Saf Standby RAM Temizliği (`MemoryEmptyWorkingSets` Kaldırıldı):**
-  * `MemoryEmptyWorkingSets (2)`, süreç içi `EmptyWorkingSet`, zorunlu `GC.Collect` ve gereksiz `SeIncreaseQuotaPrivilege` yetkisi tamamen kaldırıldı.
-  * Açık oyunların ve çalışan uygulamaların aktif RAM çalışma kümelerine (Working Set) ve SSD üzerindeki `pagefile.sys` dosyasına dokunulmaz; oyun içi hard page fault takılmaları (stutter) ve gereksiz SSD yazımları önlendi.
-* **Token Handle Sızıntısı Düzeltmesi:**
-  * `MemoryOptimizer.EnablePrivilege()` içinde `OpenProcessToken` ile açılan Windows token handle'ının her koşulda `CloseHandle` ile kapatılması (`try / finally`) sağlandı.
-* **Kurulum Paketi (MSI):**
-  * Önceki sürümlerin (`v1.0.0`, `v1.0.1`, `v1.1.0`) üzerine doğrudan otomatik yükseltme (in-place upgrade) desteklenir.
+#### ✨ Yeni Özellikler & İyileştirmeler:
+* **Gerçek Zamanlı Canlı Alt Durum Çubuğu (`Status Footer`):**
+  * Sol alt bölüm, statik etiket yerine gerçek bir canlı sağlık göstergesine dönüştürüldü: aktif donanım sensör sayısı, telemetri heartbeat kesinti algılayıcı (>4 sn), CPU/GPU sıcaklık durum eşikleri (*Canlı* / *Yük Altında* / *Yüksek Sıcaklık*) ve açıksa canlı *Oto RAM <%X* rozeti.
+  * Sağ alt bölümde derleme sürümü doğrudan **`v1.2.4 • Powered by LuckyStrike`** biçiminde dinamik olarak gösterilir.
+* **Akıllı Kısayol & Simge Senkronizasyonu (`ShortcutSyncService`):**
+  * Her MSI kurulum ve sürüm yükseltmesi sonrasında masaüstünde (alt klasörler dahil), Başlat Menüsü'nde ve görev çubuğu sabitlerinde bulunan mevcut CorePulse kısayolları **bulundukları yerde** güncellenir; simgeleri doğrudan `CorePulse.exe` gömülü ikonuna bağlanarak güncelleme sonrası simge bozulması tamamen önlenir.
+  * Masaüstünde (veya alt klasörlerinde) hiç CorePulse kısayolu yoksa masaüstüne otomatik olarak yeni `CorePulse.lnk` kısayolu oluşturulur ve simge önbelleği anında yenilenir (`SHChangeNotify`).
+* **Sorunsuz MSI Yükseltme (Açık Uygulamayı Otomatik Kapatma):**
+  * MSI kurulum/yükseltme sırasında dosya kopyalama ve eski sürümü kaldırma adımlarından önce çalışan `CorePulse.exe` otomatik olarak kapatılır (`Wix4CloseApplications` + `TerminateProcess="0"` ve `Schedule="afterInstallExecute"`).
+  * Uygulama tarafında `ChangeWindowMessageFilterEx` ile `WM_QUERYENDSESSION` ve `WM_ENDSESSION` desteği eklenerek Windows Restart Manager ve kurulum sihirbazı tarafından manuel müdahale gerekmeden temizce kapanması sağlandı.
+* **Kurulum Sonrası Otomatik Sistem Tepsisi Başlatma (`--tray`):**
+  * MSI kurulumu veya yükseltmesi tamamlandığında CorePulse otomatik olarak doğrudan saatin yanındaki sistem tepsisinde (tray) sessizce başlar.
+  * `TaskbarCreated` mesaj desteği sayesinde Explorer yeniden başlasa veya hızlı Windows açılışında gecikse bile tepsi simgesi otomatik geri yüklenir.
+* **Windows ile Otomatik Başlatma (Varsayılan Açık):**
+  * Sistem tepsisi sağ tık menüsüne tek tıkla açılıp kapatılabilen **`🚀 Windows ile Başlat: Açık / Kapalı`** seçeneği eklendi (**varsayılan olarak Açık**).
+  * Windows Görev Zamanlayıcı COM API'si (`Schedule.Service`) üzerinden `CorePulse_AutoStart` görevi oluşturularak Windows açılışında UAC penceresi çıkarmadan yönetici yetkisiyle doğrudan sistem tepsisinde başlatılır.
+  * Ayar `%LocalAppData%\CorePulse\config.json` dosyasında kalıcı olarak saklanır.
+* **Tekil Çalışma (Single-Instance) Koruması:**
+  * Uygulama zaten açıkken veya saatin yanında arka planda çalışırken masaüstü / başlat menüsü kısayoluna tekrar tıklandığında ikinci bir pencere ve çift tepsi simgesi oluşturulmaz; mevcut çalışan CorePulse penceresi anında öne getirilir.
 
 ---
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.1.1 Release Notes:**  
-This release upgrades the Standby Memory Cleaner to **"Pure Standby"** (stutter-free) mode, adds a persistent configurable **Automatic Standby RAM Cleaner** to the System Tray menu, and introduces a sleek slim bottom status bar (`Powered by LuckyStrike`).
+**CorePulse v1.2.4 Release Notes:**  
+This release delivers automatic post-install System Tray startup, UAC-free Windows startup integration (enabled by default), bulletproof single-instance enforcement, automatic closing during MSI upgrades, smart in-place shortcut & icon synchronization, and a genuinely live health-monitoring status footer.
 
-#### ✨ New Features & UI Polish:
-* **Slim Bottom Status Bar & App Shell Framing:**
-  * Refactored the viewport into a clean fixed-header + scrollable content + slim fixed `26px` bottom status bar so bottom cards clip neatly against a framed footer instead of ending abruptly at the window edge.
-  * Features a live telemetry indicator (`● Canlı • v1.1.1`) on the left and a subtle **`Powered by LuckyStrike`** signature on the right.
-* **Automatic Standby RAM Cleaner (System Tray Menu):**
-  * Right-clicking the CorePulse tray icon now provides a one-click **Auto Standby Cleaner** toggle directly beneath `⚡ Standby Bellek Temizle` (**Off** by default).
-  * **Native Free RAM Monitoring:** Queries exact Free + Zeroed and Standby page lists directly from the Windows NT kernel (`NtQuerySystemInformation` / `SystemMemoryListInformation`). When true Free RAM falls below the configured threshold (default **`5%`** of total physical RAM), only the Standby cache is silently flushed.
-  * **Customizable Threshold (`1% - 50%`) & Persistence:** Choose from quick presets (`3%`, `5%`, `10%`, `15%`, `20%`) or enter any custom integer percentage via the built-in dark dialog. Both the on/off toggle and custom percentage persist across restarts in `%LocalAppData%\CorePulse\config.json`.
-  * **Built-in Anti-Thrashing Protection:** Triggers only when meaningful Standby cache is present (≥ 256 MB) with a 15-second cooldown to avoid unnecessary kernel calls.
-
-#### 🔧 Improvements & Fixes:
-* **Pure Standby Memory Cleaning (`MemoryEmptyWorkingSets` Removed):**
-  * Completely removed `MemoryEmptyWorkingSets (2)`, process `EmptyWorkingSet`, forced `GC.Collect`, and `SeIncreaseQuotaPrivilege`.
-  * Active application and game working sets remain untouched and zero pages are forced to `pagefile.sys`, eliminating hard page fault stutters and unnecessary SSD writes.
-* **Native Token Handle Leak Fix:**
-  * Added `CloseHandle` cleanup inside a `try / finally` block in `MemoryOptimizer.EnablePrivilege()` so process token handles are never leaked.
-* **Installer (MSI):**
-  * Supports seamless in-place major upgrades over previous versions (`v1.0.0`, `v1.0.1`, `v1.1.0`).
+#### ✨ New Features & Improvements:
+* **Live Health-Monitoring Status Footer:**
+  * Left indicator actively tracks telemetry heartbeat (stall watchdog >4s), active sensor count, live CPU/GPU thermal states (*Canlı* / *Yük Altında* / *Yüksek Sıcaklık*), and active *Auto RAM <%X* badge.
+  * Right side dynamically displays the assembly version right before the brand signature: **`v1.2.4 • Powered by LuckyStrike`**.
+* **Smart Shortcut & Icon Synchronization (`ShortcutSyncService`):**
+  * After every MSI install or upgrade, scans Desktop (including subfolders), Start Menu, and Taskbar pinned shortcuts to update any moved/existing CorePulse shortcut **in place** with a direct `CorePulse.exe,0` icon reference (eliminating broken icons after upgrades).
+  * Automatically creates a fresh `CorePulse.lnk` on the Desktop if no Desktop shortcut exists and notifies Windows Shell (`SHChangeNotify`) to refresh icons immediately.
+* **Seamless MSI Upgrades (Automatic App Shutdown):**
+  * Automatically closes or terminates any running `CorePulse.exe` before updating files and removing previous versions (`Schedule="afterInstallExecute"`, `Wix4CloseApplications`, `ElevatedEndSessionMessage="yes"`, `TerminateProcess="0"`).
+  * Added `ChangeWindowMessageFilterEx` allowlisting for `WM_QUERYENDSESSION` and `WM_ENDSESSION` so CorePulse responds immediately and cleanly to Windows Restart Manager and installer shutdown requests without manual intervention.
+* **Automatic Post-Install System Tray Launch (`--tray`):**
+  * Automatically launches CorePulse quietly into the System Tray right after MSI installation or upgrade completes.
+  * Added `TaskbarCreated` recovery in `NativeTrayIcon` so the tray icon automatically reappears after Explorer restarts or fast boots.
+* **Start with Windows Toggle (Enabled by Default):**
+  * Added a one-click **`🚀 Windows ile Başlat`** toggle in the System Tray context menu (**enabled by default**), persisted in `%LocalAppData%\CorePulse\config.json`.
+  * Uses the native Windows Task Scheduler COM API (`Schedule.Service`) to launch CorePulse elevated with `--tray` at logon without UAC prompts.
+* **Single-Instance Enforcement:**
+  * Clicking the Desktop or Start Menu shortcut while CorePulse is already running (visible, minimized, or hidden in the System Tray) now activates and restores the existing instance instead of spawning duplicate windows and duplicate tray icons.
 
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.1.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.1.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.2.4_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.2.4_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

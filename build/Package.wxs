@@ -1,10 +1,20 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <?ifndef PublishDir ?>
   <?define PublishDir = "..\publish" ?>
   <?endif ?>
-  <Package Name="CorePulse" Manufacturer="LuckyStrike" Version="$(var.Version)" UpgradeCode="78A5F231-9F02-4A63-8E5A-7C38B124F65D" Scope="perMachine">
-    <MajorUpgrade DowngradeErrorMessage="Daha yeni bir CorePulse sürümü zaten yüklü." />
+  <Package Name="CorePulse" Manufacturer="LuckyStrike" Version="$(var.Version)" UpgradeCode="78A5F231-9F02-4A63-8E5A-7C38B124F65D" Scope="perMachine" Codepage="1254">
+    <MajorUpgrade Schedule="afterInstallExecute" DowngradeErrorMessage="Daha yeni bir CorePulse sürümü zaten yüklü." />
     <MediaTemplate EmbedCab="yes" />
+
+    <util:CloseApplication Id="CloseCorePulse"
+                           Target="CorePulse.exe"
+                           CloseMessage="no"
+                           EndSessionMessage="yes"
+                           ElevatedEndSessionMessage="yes"
+                           TerminateProcess="0"
+                           RebootPrompt="no"
+                           Timeout="2" />
 
     <Icon Id="AppIcon" SourceFile="src\CorePulse.App\Assets\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
@@ -19,33 +29,43 @@
                   Name="CorePulse"
                   Description="CorePulse - Windows Donanım İzleme Merkezi"
                   Target="[INSTALLFOLDER]CorePulse.exe"
-                  WorkingDirectory="INSTALLFOLDER"
-                  Icon="AppIcon" />
+                  WorkingDirectory="INSTALLFOLDER" />
         <RemoveFolder Id="CleanUpShortCut" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\LuckyStrike\CorePulse" Name="installed" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
 
     <StandardDirectory Id="DesktopFolder">
-      <Component Id="ApplicationDesktopShortcut" Guid="D4E5F6A7-B8C9-0123-DEFA-234567890123">
-        <Shortcut Id="DesktopShortcut"
-                  Name="CorePulse"
-                  Description="CorePulse - Windows Donanım İzleme Merkezi"
-                  Target="[INSTALLFOLDER]CorePulse.exe"
-                  WorkingDirectory="INSTALLFOLDER"
-                  Icon="AppIcon" />
+      <Component Id="ApplicationDesktopShortcutCleanup" Guid="D4E5F6A7-B8C9-0123-DEFA-234567890123">
+        <RemoveFile Id="RemoveDesktopShortcutOnUninstall" Name="CorePulse.lnk" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\LuckyStrike\CorePulse" Name="desktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
 
+    <Component Id="PostInstallTrayMarker" Guid="A1B2C3D4-E5F6-4789-ABCD-EF0123456789" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKCU" Key="Software\LuckyStrike\CorePulse" Name="StartInTrayOnce" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
     <Feature Id="Main">
       <ComponentGroupRef Id="CorePulseComponents" />
       <ComponentRef Id="ApplicationShortcut" />
-      <ComponentRef Id="ApplicationDesktopShortcut" />
+      <ComponentRef Id="ApplicationDesktopShortcutCleanup" />
+      <ComponentRef Id="PostInstallTrayMarker" />
     </Feature>
 
     <ComponentGroup Id="CorePulseComponents" Directory="INSTALLFOLDER">
       <Files Include="$(var.PublishDir)\**" />
     </ComponentGroup>
+
+    <SetProperty Id="WixShellExecTarget" Value="[INSTALLFOLDER]CorePulse.exe" Before="LaunchCorePulse" Sequence="execute" />
+    <CustomAction Id="LaunchCorePulse"
+                  BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+                  DllEntry="WixShellExec"
+                  Impersonate="yes"
+                  Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="LaunchCorePulse" After="InstallFinalize" Condition='NOT REMOVE~="ALL" AND UILevel &gt; 2' />
+    </InstallExecuteSequence>
   </Package>
 </Wix>

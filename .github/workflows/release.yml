@@ -26,7 +26,9 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Install WiX CLI
-        run: dotnet tool install --global wix --version 5.0.2
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.Util.wixext/5.0.2
 
       - name: Restore Dependencies
         run: dotnet restore CorePulse.sln
@@ -49,7 +51,7 @@ jobs:
           Write-Output "Created $zipName"
 
           # 2. Build MSI Installer with WiX
-          wix build -arch x64 -d Version="$wixVer" -d PublishDir="..\publish" -o $msiName build\Package.wxs
+          wix build -arch x64 -ext WixToolset.Util.wixext -d Version="$wixVer" -d PublishDir="..\publish" -o $msiName build\Package.wxs
           Write-Output "Created $msiName"
 
       - name: Publish GitHub Release

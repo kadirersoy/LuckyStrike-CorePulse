@@ -20,5 +20,6 @@ public class AppSettings
     public int AudioAlertCooldownSeconds { get; set; } = 15;
     public bool AutoStandbyCleanEnabled { get; set; } = false;
     public int AutoStandbyFreeThresholdPercent { get; set; } = 5;
+    public bool StartWithWindows { get; set; } = true;
     public List<SensorConfigEntry> SensorConfigs { get; set; } = new();
 }

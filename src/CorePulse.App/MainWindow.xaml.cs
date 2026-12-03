@@ -24,8 +24,14 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool ChangeWindowMessageFilterEx(IntPtr hWnd, uint msg, uint action, IntPtr changeInfo);
+
     private const int WM_NCLBUTTONDOWN = 0xA1;
     private const int HTCAPTION = 0x2;
+    private const int WM_QUERYENDSESSION = 0x0011;
+    private const int WM_ENDSESSION = 0x0016;
+    private const uint MSGFLT_ALLOW = 1;
 
     // ==================== FIELDS ====================
     public static void Log(string msg)
@@ -40,6 +46,9 @@ public partial class MainWindow : Window
     private NativeTrayIcon? _trayIcon;
     private CoreWebView2Environment? _webViewEnv;
     private Window? _thresholdDialog;
+    private bool _isTrayInitialized;
+    private bool _isWebViewInitialized;
+    private bool _isMonitorStarted;
     private bool _isWebViewReady;
     private bool _isExplicitExit;
     private HwndSource? _hwndSource;
@@ -54,10 +63,23 @@ public partial class MainWindow : Window
 
         _autoStandbyCleaner.StandbyAutoPurged += OnAutoStandbyPurged;
         _autoStandbyCleaner.Configure(_appSettings.AutoStandbyCleanEnabled, _appSettings.AutoStandbyFreeThresholdPercent);
+        WindowsStartupService.SyncWithSetting(_appSettings.StartWithWindows);
 
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
         StateChanged += MainWindow_StateChanged;
+    }
+
+    public void InitializeInTrayOnly()
+    {
+        var helper = new WindowInteropHelper(this);
+        IntPtr hwnd = helper.EnsureHandle();
+        EnsureTrayAndHook(hwnd);
+    }
+
+    public void ForceExitFromSystem()
+    {
+        Dispatcher.Invoke(RealExitApplication);
     }
 
     private void MainWindow_StateChanged(object? sender, EventArgs e)
@@ -77,18 +99,59 @@ public partial class MainWindow : Window
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         Log("MainWindow_Loaded called.");
-        // Setup Win32 message hook for Tray Icon
         var helper = new WindowInteropHelper(this);
-        _hwndSource = HwndSource.FromHwnd(helper.Handle);
+        EnsureTrayAndHook(helper.Handle);
+
+        if (!_isWebViewInitialized)
+        {
+            _isWebViewInitialized = true;
+            await InitializeWebViewAsync();
+        }
+
+        if (!_isMonitorStarted)
+        {
+            _isMonitorStarted = true;
+            _liveMonitor.TelemetryUpdated += OnTelemetryUpdated;
+            _liveMonitor.Start();
+            Log("LiveHardwareMonitor started.");
+        }
+    }
+
+    private void EnsureTrayAndHook(IntPtr hwnd)
+    {
+        if (_isTrayInitialized || hwnd == IntPtr.Zero)
+            return;
+
+        _isTrayInitialized = true;
+        _hwndSource = HwndSource.FromHwnd(hwnd);
         _hwndSource?.AddHook(WndProc);
 
-        InitializeTrayIcon(helper.Handle);
+        // Yükseltici (MSI / Restart Manager) düşük ayrıcalıklı süreçten dahi temiz kapatma sinyali gönderebilsin
+        try
+        {
+            ChangeWindowMessageFilterEx(hwnd, WM_QUERYENDSESSION, MSGFLT_ALLOW, IntPtr.Zero);
+            ChangeWindowMessageFilterEx(hwnd, WM_ENDSESSION, MSGFLT_ALLOW, IntPtr.Zero);
+        }
+        catch { }
 
-        await InitializeWebViewAsync();
+        InitializeTrayIcon(hwnd);
 
-        _liveMonitor.TelemetryUpdated += OnTelemetryUpdated;
-        _liveMonitor.Start();
-        Log("LiveHardwareMonitor started.");
+        if (_trayIcon != null && !_trayIcon.IsCreated)
+        {
+            _ = RetryCreateTrayIconAsync();
+        }
+    }
+
+    private async Task RetryCreateTrayIconAsync()
+    {
+        for (int attempt = 0; attempt < 10; attempt++)
+        {
+            await Task.Delay(2000);
+            if (_isExplicitExit || _trayIcon == null || _trayIcon.IsCreated)
+                return;
+
+            Dispatcher.Invoke(() => _trayIcon?.Recreate());
+        }
     }
 
     private void InitializeTrayIcon(IntPtr hwnd)
@@ -125,6 +188,7 @@ public partial class MainWindow : Window
 
         _autoStandbyCleaner.Configure(enabled, clamped);
         _trayIcon?.UpdateTooltip(GetTrayTooltipText());
+        SendFooterMetaToWeb();
 
         if (notifyWebToast)
         {
@@ -133,6 +197,22 @@ public partial class MainWindow : Window
                 : "Otomatik Standby temizliği kapatıldı";
             SendToastToWeb(msg);
         }
+    }
+
+    private void SaveStartWithWindowsSetting(bool enabled)
+    {
+        var result = WindowsStartupService.SetEnabled(enabled);
+        if (!result.Success)
+        {
+            SendToastToWeb(result.Message);
+            return;
+        }
+
+        _appSettings = _configService.LoadSettings();
+        _appSettings.StartWithWindows = enabled;
+        _configService.SaveSettings(_appSettings);
+
+        SendToastToWeb(result.Message);
     }
 
     private void OnAutoStandbyPurged(string message, long freedBytes, MemoryListSnapshot snapshot)
@@ -154,19 +234,47 @@ public partial class MainWindow : Window
             _trayIcon.HandleMessage(msg, lParam);
             handled = true;
         }
+        else if (_trayIcon != null && NativeTrayIcon.WM_TASKBARCREATED != 0 && msg == (int)NativeTrayIcon.WM_TASKBARCREATED)
+        {
+            _trayIcon.Recreate();
+        }
+        else if (msg == WM_QUERYENDSESSION)
+        {
+            handled = true;
+            return new IntPtr(1);
+        }
+        else if (msg == WM_ENDSESSION && wParam != IntPtr.Zero)
+        {
+            handled = true;
+            RealExitApplication();
+        }
         return IntPtr.Zero;
     }
 
-    private void ShowAndRestoreWindow()
+    public void ShowAndRestoreWindow()
     {
         Dispatcher.Invoke(() =>
         {
-            Show();
+            if (!IsVisible)
+            {
+                Show();
+            }
             if (WindowState == WindowState.Minimized)
             {
                 WindowState = WindowState.Normal;
             }
+
+            var helper = new WindowInteropHelper(this);
+            if (helper.Handle != IntPtr.Zero)
+            {
+                SetForegroundWindow(helper.Handle);
+            }
+
+            bool prevTopmost = Topmost;
+            Topmost = true;
             Activate();
+            Topmost = prevTopmost;
+            Focus();
         });
     }
 
@@ -270,6 +378,19 @@ public partial class MainWindow : Window
             itemCustomThreshold.Click += (_, _) => ShowAutoStandbyThresholdDialog();
             itemThresholdMenu.Items.Add(itemCustomThreshold);
 
+            bool startWithWindows = _appSettings.StartWithWindows;
+            string startupStatusText = startWithWindows ? "Açık" : "Kapalı";
+            var itemStartWithWindows = new MenuItem
+            {
+                Header = $"🚀 Windows ile Başlat: {startupStatusText}",
+                IsCheckable = true,
+                IsChecked = startWithWindows
+            };
+            itemStartWithWindows.Click += (_, _) =>
+            {
+                SaveStartWithWindowsSetting(!startWithWindows);
+            };
+
             var itemExit = new MenuItem { Header = "✕ Çıkış" };
             itemExit.Click += (_, _) => RealExitApplication();
 
@@ -278,6 +399,8 @@ public partial class MainWindow : Window
             menu.Items.Add(itemRam);
             menu.Items.Add(itemAutoToggle);
             menu.Items.Add(itemThresholdMenu);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(itemStartWithWindows);
             menu.Items.Add(new Separator());
             menu.Items.Add(itemExit);
 
@@ -560,7 +683,9 @@ public partial class MainWindow : Window
 
     private void RealExitApplication()
     {
+        if (_isExplicitExit) return;
         _isExplicitExit = true;
+        try { _thresholdDialog?.Close(); } catch { }
         _autoStandbyCleaner.Dispose();
         _trayIcon?.Dispose();
         _liveMonitor.Stop();
@@ -589,6 +714,7 @@ public partial class MainWindow : Window
             {
                 Log($"NavigationCompleted: IsSuccess={e.IsSuccess}, WebErrorStatus={e.WebErrorStatus}");
                 _isWebViewReady = true;
+                SendFooterMetaToWeb();
                 _liveMonitor.CollectAndBroadcast();
             };
 
@@ -855,6 +981,7 @@ public partial class MainWindow : Window
                         break;
                     case "ready":
                         _isWebViewReady = true;
+                        SendFooterMetaToWeb();
                         _liveMonitor.CollectAndBroadcast();
                         break;
                     case "log":
@@ -868,6 +995,25 @@ public partial class MainWindow : Window
         {
             Log($"OnWebMessageReceived error: {ex.Message}");
         }
+    }
+
+    private void SendFooterMetaToWeb()
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_isWebViewReady || MainWebView?.CoreWebView2 == null)
+                return;
+
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.2.4";
+            var payload = JsonSerializer.Serialize(new
+            {
+                version = verText,
+                autoStandbyEnabled = _appSettings.AutoStandbyCleanEnabled,
+                autoStandbyThreshold = _appSettings.AutoStandbyFreeThresholdPercent
+            });
+            MainWebView.CoreWebView2.ExecuteScriptAsync($"if(window.updateFooterMeta) window.updateFooterMeta({payload});");
+        });
     }
 
     private void SendToastToWeb(string message)

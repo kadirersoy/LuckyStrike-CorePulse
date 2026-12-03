@@ -18,6 +18,7 @@ public class NativeTrayIcon : IDisposable
     public const int WM_LBUTTONUP = 0x0202;
     public const int WM_LBUTTONDBLCLK = 0x0203;
     public const int WM_RBUTTONUP = 0x0205;
+    public static readonly uint WM_TASKBARCREATED = RegisterWindowMessage("TaskbarCreated");
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA
@@ -57,18 +58,24 @@ public class NativeTrayIcon : IDisposable
     [DllImport("user32.dll")]
     private static extern IntPtr LoadIcon(IntPtr hInstance, IntPtr lpIconName);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string lpString);
+
     private const int IDI_APPLICATION = 32512;
 
     private readonly IntPtr _hwnd;
     private IntPtr _hIcon;
     private bool _isCreated;
+    private string _currentTip;
 
+    public bool IsCreated => _isCreated;
     public event Action? LeftClicked;
     public event Action? RightClicked;
 
     public NativeTrayIcon(IntPtr hwnd, string iconPath, string tip)
     {
         _hwnd = hwnd;
+        _currentTip = tip.Length > 127 ? tip[..127] : tip;
         if (File.Exists(iconPath))
         {
             _hIcon = LoadImage(IntPtr.Zero, iconPath, 1 /*IMAGE_ICON*/, 16, 16, 0x00000010 /*LR_LOADFROMFILE*/);
@@ -92,6 +99,11 @@ public class NativeTrayIcon : IDisposable
             _hIcon = LoadIcon(IntPtr.Zero, (IntPtr)IDI_APPLICATION);
         }
 
+        AddIconInternal();
+    }
+
+    private bool AddIconInternal()
+    {
         var nid = new NOTIFYICONDATA
         {
             cbSize = Marshal.SizeOf<NOTIFYICONDATA>(),
@@ -100,24 +112,30 @@ public class NativeTrayIcon : IDisposable
             uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
             uCallbackMessage = WM_TRAYICON,
             hIcon = _hIcon,
-            szTip = tip
+            szTip = _currentTip
         };
 
         _isCreated = Shell_NotifyIcon(NIM_ADD, ref nid);
+        return _isCreated;
+    }
+
+    public bool Recreate()
+    {
+        return AddIconInternal();
     }
 
     public void UpdateTooltip(string tip)
     {
+        _currentTip = tip.Length > 127 ? tip[..127] : tip;
         if (!_isCreated) return;
 
-        string safeTip = tip.Length > 127 ? tip[..127] : tip;
         var nid = new NOTIFYICONDATA
         {
             cbSize = Marshal.SizeOf<NOTIFYICONDATA>(),
             hWnd = _hwnd,
             uID = 1001,
             uFlags = NIF_TIP,
-            szTip = safeTip
+            szTip = _currentTip
         };
 
         Shell_NotifyIcon(NIM_MODIFY, ref nid);

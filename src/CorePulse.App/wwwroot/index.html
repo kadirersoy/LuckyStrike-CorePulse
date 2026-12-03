@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="tr" class="dark">
 <head>
   <meta charset="UTF-8">
@@ -1708,13 +1708,15 @@
   <!-- İNCE ALT DURUM ÇUBUĞU (STATUS FOOTER) -->
   <footer id="app-footer">
     <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">
-      <span class="footer-status-dot"></span>
-      <span id="footer-status-text" style="color:#94a3b8;font-weight:500;">Hazır</span>
-      <span style="color:#334155;">•</span>
-      <span class="font-mono" style="color:#64748b;font-size:10px;">v1.1.1</span>
+      <span id="footer-status-dot" class="footer-status-dot" style="background-color:#f59e0b;box-shadow:0 0 6px rgba(245,158,11,0.75);"></span>
+      <span id="footer-status-text" style="color:#94a3b8;font-weight:500;overflow:hidden;text-overflow:ellipsis;">Sensörler başlatılıyor...</span>
+      <span id="footer-auto-ram-sep" class="hidden" style="color:#334155;">•</span>
+      <span id="footer-auto-ram-badge" class="hidden font-mono" style="color:#22d3ee;font-size:10px;flex-shrink:0;">Oto RAM &lt;%5</span>
     </div>
-    <div style="color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
-      Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span>
+    <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
+      <span id="footer-app-version" class="font-mono" style="color:#64748b;font-size:10px;">v1.2.4</span>
+      <span style="color:#334155;">•</span>
+      <span>Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
     </div>
   </footer>
 
@@ -4141,7 +4143,7 @@
     // ==================== C# NATIVE TELEMETRY BRIDGE ====================
     window.logToHost = function(text) {
       try {
-        if (window.chrome && window.chrome.webview) {
+    if (window.chrome && window.chrome.webview) {
           window.chrome.webview.postMessage({ action: 'log', text: String(text) });
         }
       } catch(e) {}
@@ -4483,11 +4485,7 @@
       }
 
       updateHudContainer(document);
-
-      const footerStatusEl = document.getElementById('footer-status-text');
-      if (footerStatusEl && footerStatusEl.textContent !== 'Canlı') {
-        footerStatusEl.textContent = 'Canlı';
-      }
+      updateFooterLiveStatus(telemetryMap, getVal);
 
       for (const [dashId, popWin] of Object.entries(activePopoutWindows)) {
         try {
@@ -4501,6 +4499,78 @@
         }
       }
     };
+
+    let lastTelemetryTimestamp = 0;
+
+    function setFooterIndicator(dotColor, glowRgba, text, textColor) {
+      const dot = document.getElementById('footer-status-dot');
+      const label = document.getElementById('footer-status-text');
+      if (dot) {
+        dot.style.backgroundColor = dotColor;
+        dot.style.boxShadow = `0 0 6px ${glowRgba}`;
+      }
+      if (label) {
+        label.textContent = text;
+        label.style.color = textColor;
+      }
+    }
+
+    function parseMetricNumber(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      const m = String(raw).replace(',', '.').match(/-?\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : NaN;
+    }
+
+    function updateFooterLiveStatus(telemetryMap, getVal) {
+      lastTelemetryTimestamp = Date.now();
+      let activeSensors = 0;
+      for (const k in telemetryMap) {
+        if (!k.startsWith('hw_')) activeSensors++;
+      }
+
+      const cpuTemp = parseMetricNumber(getVal('cpu_temp'));
+      const gpuTemp = parseMetricNumber(getVal('gpu_temp'));
+      const cpuCrit = !isNaN(cpuTemp) && cpuTemp >= 85;
+      const gpuCrit = !isNaN(gpuTemp) && gpuTemp >= 83;
+      const isWarm = (!isNaN(cpuTemp) && cpuTemp >= 75) || (!isNaN(gpuTemp) && gpuTemp >= 75);
+
+      if (cpuCrit || gpuCrit) {
+        const parts = [];
+        if (cpuCrit) parts.push(`CPU ${Math.round(cpuTemp)}°C`);
+        if (gpuCrit) parts.push(`GPU ${Math.round(gpuTemp)}°C`);
+        setFooterIndicator('#f43f5e', 'rgba(244,63,94,0.8)', `Yüksek Sıcaklık • ${parts.join(' / ')}`, '#fda4af');
+      } else if (isWarm) {
+        setFooterIndicator('#f59e0b', 'rgba(245,158,11,0.75)', `Yük Altında • ${activeSensors} Sensör`, '#fcd34d');
+      } else {
+        setFooterIndicator('#10b981', 'rgba(16,185,129,0.75)', `Canlı • ${activeSensors} Sensör`, '#94a3b8');
+      }
+    }
+
+    window.updateFooterMeta = function(meta) {
+      if (!meta) return;
+      if (meta.version) {
+        const verEl = document.getElementById('footer-app-version');
+        if (verEl) verEl.textContent = meta.version;
+      }
+      const sep = document.getElementById('footer-auto-ram-sep');
+      const badge = document.getElementById('footer-auto-ram-badge');
+      if (sep && badge && typeof meta.autoStandbyEnabled === 'boolean') {
+        if (meta.autoStandbyEnabled) {
+          badge.textContent = `Oto RAM <%${meta.autoStandbyThreshold || 5}`;
+          sep.classList.remove('hidden');
+          badge.classList.remove('hidden');
+        } else {
+          sep.classList.add('hidden');
+          badge.classList.add('hidden');
+        }
+      }
+    };
+
+    setInterval(() => {
+      if (lastTelemetryTimestamp > 0 && (Date.now() - lastTelemetryTimestamp) > 4500) {
+        setFooterIndicator('#f43f5e', 'rgba(244,63,94,0.8)', 'Telemetri bağlantısı kesildi', '#fda4af');
+      }
+    }, 2000);
 
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.addEventListener('message', event => {
@@ -4519,7 +4589,7 @@
       setupDragAndDrop();
       captureLayoutSnapshot();
       selectSensorCategory('cpu');
-      if (window.chrome && window.chrome.webview) {
+    if (window.chrome && window.chrome.webview) {
         window.chrome.webview.postMessage({ action: 'ready' });
       }
     });
