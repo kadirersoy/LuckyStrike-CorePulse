@@ -3,9 +3,21 @@
   <?ifndef PublishDir ?>
   <?define PublishDir = "..\publish" ?>
   <?endif ?>
+  <?ifndef PawnIoSetupPath ?>
+  <?define PawnIoSetupPath = "redist\PawnIO_setup.exe" ?>
+  <?endif ?>
   <Package Name="CorePulse" Manufacturer="LuckyStrike" Version="$(var.Version)" UpgradeCode="78A5F231-9F02-4A63-8E5A-7C38B124F65D" Scope="perMachine" Codepage="1254">
     <MajorUpgrade Schedule="afterInstallExecute" DowngradeErrorMessage="Daha yeni bir CorePulse sürümü zaten yüklü." />
     <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="PAWNIO_INSTALLED">
+      <RegistrySearch Id="PawnIoRegSearch"
+                      Root="HKLM"
+                      Key="SYSTEM\CurrentControlSet\Services\PawnIO"
+                      Name="ImagePath"
+                      Type="raw"
+                      Bitness="always64" />
+    </Property>
 
     <util:CloseApplication Id="CloseCorePulse"
                            Target="CorePulse.exe"
@@ -57,6 +69,14 @@
       <Files Include="$(var.PublishDir)\**" />
     </ComponentGroup>
 
+    <Binary Id="PawnIoSetupExe" SourceFile="$(var.PawnIoSetupPath)" />
+    <CustomAction Id="InstallPawnIo"
+                  BinaryRef="PawnIoSetupExe"
+                  ExeCommand="-install -silent"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
     <SetProperty Id="WixShellExecTarget" Value="[INSTALLFOLDER]CorePulse.exe" Before="LaunchCorePulse" Sequence="execute" />
     <CustomAction Id="LaunchCorePulse"
                   BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
@@ -65,6 +85,7 @@
                   Return="ignore" />
 
     <InstallExecuteSequence>
+      <Custom Action="InstallPawnIo" After="InstallFiles" Condition='NOT REMOVE~="ALL" AND NOT PAWNIO_INSTALLED' />
       <Custom Action="LaunchCorePulse" After="InstallFinalize" Condition='NOT REMOVE~="ALL" AND UILevel &gt; 2' />
     </InstallExecuteSequence>
   </Package>

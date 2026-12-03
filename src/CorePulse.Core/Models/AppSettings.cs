@@ -21,5 +21,7 @@ public class AppSettings
     public bool AutoStandbyCleanEnabled { get; set; } = false;
     public int AutoStandbyFreeThresholdPercent { get; set; } = 5;
     public bool StartWithWindows { get; set; } = true;
+    public bool BackgroundTelemetryEnabled { get; set; } = false;
+    public string Language { get; set; } = "tr";
     public List<SensorConfigEntry> SensorConfigs { get; set; } = new();
 }

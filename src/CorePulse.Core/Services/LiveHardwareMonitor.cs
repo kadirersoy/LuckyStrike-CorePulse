@@ -11,7 +11,7 @@ namespace CorePulse.Core.Services;
 
 public class LiveHardwareMonitor : IDisposable
 {
-    // ==================== WIN32 MEMORY & CPU APIs ====================
+    // ==================== WIN32 MEMORY, CPU, CACHE & WLAN APIs ====================
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
     private class MEMORYSTATUSEX
     {
@@ -41,31 +41,185 @@ public class LiveHardwareMonitor : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetLogicalProcessorInformationEx(int RelationshipType, IntPtr Buffer, ref uint ReturnedLength);
+
+    [DllImport("wlanapi.dll")]
+    private static extern uint WlanOpenHandle(uint dwClientVersion, IntPtr pReserved, out uint pdwNegotiatedVersion, out IntPtr phClientHandle);
+
+    [DllImport("wlanapi.dll")]
+    private static extern uint WlanCloseHandle(IntPtr hClientHandle, IntPtr pReserved);
+
+    [DllImport("wlanapi.dll")]
+    private static extern uint WlanEnumInterfaces(IntPtr hClientHandle, IntPtr pReserved, out IntPtr ppInterfaceList);
+
+    [DllImport("wlanapi.dll")]
+    private static extern uint WlanQueryInterface(IntPtr hClientHandle, ref Guid pInterfaceGuid, uint OpCode, IntPtr pReserved, out uint pdwDataSize, out IntPtr ppData, IntPtr pWlanOpcodeValueType);
+
+    [DllImport("wlanapi.dll")]
+    private static extern void WlanFreeMemory(IntPtr pMemory);
+
+    private const int RelationCache = 2;
+    private const int ERROR_INSUFFICIENT_BUFFER = 122;
+    private const uint WlanIntfOpcodeCurrentConnection = 7;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateFileW(
+        string lpFileName,
+        uint dwDesiredAccess,
+        uint dwShareMode,
+        IntPtr lpSecurityAttributes,
+        uint dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(
+        IntPtr hDevice,
+        uint dwIoControlCode,
+        byte[]? lpInBuffer,
+        uint nInBufferSize,
+        byte[]? lpOutBuffer,
+        uint nOutBufferSize,
+        out uint lpBytesReturned,
+        IntPtr lpOverlapped);
+
+    private static readonly IntPtr INVALID_HANDLE_VALUE = new(-1);
+    private const uint FILE_SHARE_READ_WRITE = 0x00000003;
+    private const uint OPEN_EXISTING = 3;
+    private const uint IOCTL_STORAGE_GET_DEVICE_NUMBER = 0x002D1080;
+    private const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WLAN_INTERFACE_INFO
+    {
+        public Guid InterfaceGuid;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string strInterfaceDescription;
+        public uint isState;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DOT11_SSID
+    {
+        public uint uSSIDLength;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)]
+        public byte[] ucSSID;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WLAN_ASSOCIATION_ATTRIBUTES
+    {
+        public DOT11_SSID dot11Ssid;
+        public uint dot11BssType;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
+        public byte[] dot11Bssid;
+        public uint dot11PhyType;
+        public uint uDot11PhyIndex;
+        public uint wlanSignalQuality;
+        public uint wlanRxRate;
+        public uint wlanTxRate;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WLAN_CONNECTION_ATTRIBUTES
+    {
+        public uint isState;
+        public uint wlanConnectionMode;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+        public string strProfileName;
+        public WLAN_ASSOCIATION_ATTRIBUTES wlanAssociationAttributes;
+    }
+
+    private sealed class GpuReading
+    {
+        public string Name = string.Empty;
+        public float Temp = -1f;
+        public float Usage = -1f;
+        public float Clock = -1f;
+        public float MemClock = -1f;
+        public float VramUsed = -1f;
+        public float VramTotal = -1f;
+        public float Hotspot = -1f;
+        public float Power = -1f;
+    }
+
+    private sealed class StorageReading
+    {
+        public string Name = string.Empty;
+        public float Temp = -1f;
+        public float ReadMb = -1f;
+        public float WriteMb = -1f;
+        public float Health = -1f;
+    }
+
+    private sealed class LhmSnapshot
+    {
+        public string? CpuName;
+        public float CpuTemp = -1f;
+        public float CpuHotCore = -1f;
+        public float CpuClock = -1f;
+        public float CpuPower = -1f;
+
+        public GpuReading? PrimaryGpu;
+        public GpuReading? IntegratedGpu;
+
+        public float RamTemp = -1f;
+
+        public string? CoolerName;
+        public string? MbName;
+        public string? VoltName;
+
+        public readonly List<(string Name, float Rpm)> FanRpms = new();
+        public readonly List<(string Name, float Temp)> MbTemps = new();
+        public float Volt12v = -1f, Volt5v = -1f, Volt33v = -1f, VoltVcore = -1f, VoltSoc = -1f, VoltDram = -1f;
+        public float PsuPower = -1f;
+
+        public readonly List<StorageReading> Storages = new();
+    }
+
     // ==================== STATE VARIABLES ====================
+    private const int LhmQueryTimeoutMs = 2500;
+    private const int PingTimeoutMs = 1000;
+    private const int MaxHistoryPoints = 60;
+
     private readonly Computer _computer;
     private readonly System.Timers.Timer _timer;
+    private readonly object _lhmLock = new();
+    private readonly object _historyLock = new();
+    private readonly Dictionary<string, Queue<float>> _history = new();
+
+    private int _isCollecting;
+    private int _isLhmInFlight;
+    private int _isPingInFlight;
+    private volatile bool _disposed;
+
     private ulong _prevIdle, _prevKernel, _prevUser;
     private bool _hasCpuSample;
-    private float _smoothedCpuTemp = 54f;
 
-    // Network state (separated for Ethernet and Wi-Fi)
     private long _prevEthRecv, _prevEthSent, _prevEthPackets, _prevEthErrors;
     private long _prevWifiRecv, _prevWifiSent, _prevWifiPackets;
     private DateTime _prevNetTime = DateTime.UtcNow;
     private bool _hasNetSample;
-    private long _lastPingMs = 4;
+    private long _lastPingMs = -1;
     private DateTime _lastPingTime = DateTime.MinValue;
 
-    // Performance Counters (User-mode real hardware telemetry)
     private PerformanceCounter? _cpuPerfCounter;
     private PerformanceCounter? _cpuUtilityCounter;
     private PerformanceCounter? _diskReadCounter;
     private PerformanceCounter? _diskWriteCounter;
-    private readonly float _cpuBaseClockMhz = 4700f;
+    private readonly Dictionary<string, (PerformanceCounter Read, PerformanceCounter Write)> _perDriveIoCounters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly float _cpuBaseClockMhz = 0f;
+    private readonly int _detectedL3CacheMb = 0;
 
-    // Detected Hardware Names (purely generic fallbacks unless genuinely discovered from OS/Hardware)
+    public bool IsKernelDriverAvailable => PawnIoDriverService.IsInstalled();
+
     private string _cpuName = "İşlemci";
     private string _gpuName = "Ekran Kartı";
+    private string _igpuName = "Dahili GPU";
     private string _ramName = "Sistem Belleği";
     private string _coolerName = "Fan Grubu";
     private string _mbName = "Anakart";
@@ -81,7 +235,6 @@ public class LiveHardwareMonitor : IDisposable
 
     public LiveHardwareMonitor()
     {
-        // Read CPU Base Frequency and Name from Windows Registry
         try
         {
             using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\Description\System\CentralProcessor\0");
@@ -95,7 +248,8 @@ public class LiveHardwareMonitor : IDisposable
         }
         catch { }
 
-        // Read Motherboard Name from Registry
+        _detectedL3CacheMb = DiscoverCpuL3CacheMb();
+
         try
         {
             using var biosKey = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
@@ -110,19 +264,11 @@ public class LiveHardwareMonitor : IDisposable
         }
         catch { }
 
-        // Discover GPU Name from Registry Display Class fallback
         DiscoverGpuFromRegistry();
-
-        // Discover Disk Names from Registry Disk Enum fallback
         DiscoverDisksFromRegistry();
-
-        // Discover Real RAM PartNumber/Capacity/Speed and Case from SMBIOS
         DiscoverSmbiosRamAndChassis();
-
-        // Discover Real Connected USB AIO Cooler / Fan Controller
         DiscoverConnectedCoolerDevice();
 
-        // Initialize Windows Performance Counters for accurate boost clock, utility & disk I/O
         try
         {
             _cpuPerfCounter = new PerformanceCounter("Processor Information", "% Processor Performance", "_Total", true);
@@ -150,6 +296,8 @@ public class LiveHardwareMonitor : IDisposable
             _diskWriteCounter = null;
         }
 
+        InitializePerDriveIoCounters();
+
         _computer = new Computer
         {
             IsCpuEnabled = true,
@@ -169,11 +317,100 @@ public class LiveHardwareMonitor : IDisposable
         catch { }
 
         _timer = new System.Timers.Timer(1000);
-        _timer.Elapsed += (s, e) => CollectAndBroadcast();
+        _timer.AutoReset = true;
+        _timer.Elapsed += (_, _) => CollectAndBroadcast();
     }
 
-    public void Start() => _timer.Start();
-    public void Stop() => _timer.Stop();
+    public void Start()
+    {
+        if (!_disposed && !_timer.Enabled)
+            _timer.Start();
+    }
+
+    public void Stop()
+    {
+        if (_timer.Enabled)
+            _timer.Stop();
+    }
+
+    public void ReinitializeHardware()
+    {
+        if (_disposed) return;
+        try
+        {
+            lock (_lhmLock)
+            {
+                if (_disposed) return;
+                try { _computer.Close(); } catch { }
+                try { _computer.Open(); } catch { }
+            }
+        }
+        catch (Exception ex)
+        {
+            LogAction?.Invoke($"ReinitializeHardware warning: {ex.Message}");
+        }
+
+        CollectAndBroadcast();
+    }
+
+    public Dictionary<string, List<float>> GetHistorySnapshot()
+    {
+        lock (_historyLock)
+        {
+            var copy = new Dictionary<string, List<float>>(_history.Count);
+            foreach (var kv in _history)
+            {
+                copy[kv.Key] = new List<float>(kv.Value);
+            }
+            return copy;
+        }
+    }
+
+    private void RecordHistoryPoint(string key, float value)
+    {
+        if (float.IsNaN(value) || float.IsInfinity(value)) return;
+        lock (_historyLock)
+        {
+            if (!_history.TryGetValue(key, out var queue))
+            {
+                queue = new Queue<float>(MaxHistoryPoints);
+                _history[key] = queue;
+            }
+            if (queue.Count >= MaxHistoryPoints)
+                queue.Dequeue();
+            queue.Enqueue(value);
+        }
+    }
+
+    private static SensorWebValue NotAvailable() => new() { Value = "—", Unit = "", Percent = 0 };
+
+    private static bool IsIntegratedGpu(IHardware hw)
+    {
+        string name = hw.Name ?? string.Empty;
+        if (hw.HardwareType == HardwareType.GpuIntel)
+        {
+            return !name.Contains("Arc", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (hw.HardwareType == HardwareType.GpuAmd)
+        {
+            bool looksIntegrated =
+                name.Contains("Radeon(TM) Graphics", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("AMD Radeon Graphics", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains("Vega Graphics", StringComparison.OrdinalIgnoreCase);
+
+            bool hasDiscreteModel =
+                name.Contains(" RX ", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(" R9 ", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(" R7 ", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(" PRO ", StringComparison.OrdinalIgnoreCase) ||
+                name.Contains(" XT", StringComparison.OrdinalIgnoreCase);
+
+            return looksIntegrated && !hasDiscreteModel;
+        }
+
+        return false;
+    }
 
     private static void CollectSensorsRecursive(IHardware hw, List<ISensor> target)
     {
@@ -185,18 +422,311 @@ public class LiveHardwareMonitor : IDisposable
         }
     }
 
+    private LhmSnapshot? ReadLhmWithTimeout()
+    {
+        if (_disposed) return null;
+        if (Interlocked.CompareExchange(ref _isLhmInFlight, 1, 0) != 0)
+        {
+            LogAction?.Invoke("LHM previous hardware poll is still running; skipping tick.");
+            return null;
+        }
+
+        var task = Task.Run(() =>
+        {
+            try
+            {
+                if (_disposed) return null;
+                lock (_lhmLock)
+                {
+                    if (_disposed) return null;
+                    return ReadLhmSnapshotCore();
+                }
+            }
+            catch (Exception ex)
+            {
+                LogAction?.Invoke($"LHM Update warning: {ex.Message}");
+                return null;
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _isLhmInFlight, 0);
+            }
+        });
+
+        try
+        {
+            if (task.Wait(LhmQueryTimeoutMs))
+            {
+                return task.Result;
+            }
+
+            LogAction?.Invoke($"LHM Update timed out after {LhmQueryTimeoutMs}ms.");
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private LhmSnapshot ReadLhmSnapshotCore()
+    {
+        var snap = new LhmSnapshot();
+        var discreteGpus = new List<GpuReading>();
+        var integratedGpus = new List<GpuReading>();
+
+        foreach (var hw in _computer.Hardware)
+        {
+            var allSensors = new List<ISensor>();
+            CollectSensorsRecursive(hw, allSensors);
+
+            if (hw.HardwareType == HardwareType.Cpu)
+            {
+                if (!string.IsNullOrWhiteSpace(hw.Name))
+                    snap.CpuName = hw.Name.Replace("8-Core Processor", "").Trim();
+
+                foreach (var s in allSensors)
+                {
+                    if (!s.Value.HasValue) continue;
+                    float val = s.Value.Value;
+
+                    if (s.SensorType == SensorType.Temperature && val > 10 && val < 125)
+                    {
+                        if (s.Name.Contains("Tctl", StringComparison.OrdinalIgnoreCase) ||
+                            s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) ||
+                            s.Name.Contains("Average", StringComparison.OrdinalIgnoreCase))
+                        {
+                            snap.CpuTemp = val;
+                        }
+                        else if (snap.CpuTemp < 0)
+                        {
+                            snap.CpuTemp = val;
+                        }
+
+                        if (val > snap.CpuHotCore)
+                            snap.CpuHotCore = val;
+                    }
+                    else if (s.SensorType == SensorType.Clock && val > 400 && !s.Name.Contains("Bus", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (val > snap.CpuClock)
+                            snap.CpuClock = val;
+                    }
+                    else if (s.SensorType == SensorType.Power && val > 0.5f)
+                    {
+                        if (s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) || snap.CpuPower < 0)
+                            snap.CpuPower = val;
+                    }
+                }
+            }
+            else if (hw.HardwareType == HardwareType.GpuNvidia || hw.HardwareType == HardwareType.GpuAmd || hw.HardwareType == HardwareType.GpuIntel)
+            {
+                var gpu = new GpuReading
+                {
+                    Name = !string.IsNullOrWhiteSpace(hw.Name) ? hw.Name.Trim() : "GPU"
+                };
+
+                bool hasHardwareGpuCoreLoad = false;
+                foreach (var s in allSensors)
+                {
+                    if (!s.Value.HasValue) continue;
+                    float val = s.Value.Value;
+
+                    if (s.SensorType == SensorType.Temperature && val > 0)
+                    {
+                        if (s.Name.Contains("Hot Spot", StringComparison.OrdinalIgnoreCase) ||
+                            s.Name.Contains("Hotspot", StringComparison.OrdinalIgnoreCase) ||
+                            s.Name.Contains("Memory Junction", StringComparison.OrdinalIgnoreCase))
+                        {
+                            gpu.Hotspot = val;
+                        }
+                        else if (s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase) || gpu.Temp < 0)
+                        {
+                            gpu.Temp = val;
+                        }
+                    }
+                    else if (s.SensorType == SensorType.Load)
+                    {
+                        if (s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase))
+                        {
+                            gpu.Usage = Math.Clamp(val, 0f, 100f);
+                            hasHardwareGpuCoreLoad = true;
+                        }
+                        else if (!hasHardwareGpuCoreLoad && s.Name.Equals("D3D 3D", StringComparison.OrdinalIgnoreCase))
+                        {
+                            gpu.Usage = Math.Clamp(val, 0f, 100f);
+                        }
+                    }
+                    else if (s.SensorType == SensorType.Clock && val > 0)
+                    {
+                        if (s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase))
+                            gpu.Clock = val;
+                        else if (s.Name.Equals("GPU Memory", StringComparison.OrdinalIgnoreCase))
+                            gpu.MemClock = val;
+                    }
+                    else if (s.SensorType == SensorType.Power && val > 0)
+                    {
+                        if (s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) ||
+                            s.Name.Contains("Total", StringComparison.OrdinalIgnoreCase) ||
+                            gpu.Power < 0)
+                        {
+                            gpu.Power = val;
+                        }
+                    }
+                    else if (s.SensorType == SensorType.SmallData && val >= 0)
+                    {
+                        if (s.Name.Contains("Memory Used", StringComparison.OrdinalIgnoreCase) ||
+                            s.Name.Contains("D3D Dedicated Memory Used", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (gpu.VramUsed < 0 || s.Name.Equals("GPU Memory Used", StringComparison.OrdinalIgnoreCase))
+                                gpu.VramUsed = (float)Math.Round(val / 1024f, 1);
+                        }
+                        else if (s.Name.Contains("Memory Total", StringComparison.OrdinalIgnoreCase) && val > 128)
+                        {
+                            gpu.VramTotal = (float)Math.Round(val / 1024f, 0);
+                        }
+                    }
+                }
+
+                if (IsIntegratedGpu(hw))
+                    integratedGpus.Add(gpu);
+                else
+                    discreteGpus.Add(gpu);
+            }
+            else if (hw.HardwareType == HardwareType.Memory)
+            {
+                foreach (var s in allSensors)
+                {
+                    if (s.SensorType == SensorType.Temperature && s.Value.HasValue && s.Value.Value > 10 && s.Value.Value < 110)
+                    {
+                        if (s.Value.Value > snap.RamTemp)
+                            snap.RamTemp = s.Value.Value;
+                    }
+                }
+            }
+            else if (hw.HardwareType == HardwareType.Motherboard ||
+                     hw.HardwareType == HardwareType.SuperIO ||
+                     hw.HardwareType == HardwareType.Cooler ||
+                     hw.HardwareType == HardwareType.EmbeddedController ||
+                     hw.HardwareType == HardwareType.Psu)
+            {
+                if (hw.HardwareType == HardwareType.Motherboard && !string.IsNullOrWhiteSpace(hw.Name))
+                {
+                    snap.MbName = hw.Name;
+                    foreach (var sub in hw.SubHardware)
+                    {
+                        if (sub.HardwareType == HardwareType.SuperIO && !string.IsNullOrWhiteSpace(sub.Name))
+                            snap.VoltName = sub.Name;
+                        else if (sub.HardwareType == HardwareType.Cooler && !string.IsNullOrWhiteSpace(sub.Name))
+                            snap.CoolerName = sub.Name;
+                    }
+                }
+                else if (hw.HardwareType == HardwareType.Cooler && !string.IsNullOrWhiteSpace(hw.Name))
+                {
+                    snap.CoolerName = hw.Name;
+                }
+                else if ((hw.HardwareType == HardwareType.SuperIO || hw.HardwareType == HardwareType.Psu) && !string.IsNullOrWhiteSpace(hw.Name))
+                {
+                    snap.VoltName = hw.Name;
+                }
+
+                foreach (var s in allSensors)
+                {
+                    if (!s.Value.HasValue) continue;
+                    float val = s.Value.Value;
+
+                    if (s.SensorType == SensorType.Fan && val > 100 && val < 15000)
+                    {
+                        snap.FanRpms.Add((s.Name, val));
+                    }
+                    else if (s.SensorType == SensorType.Temperature && val > 10 && val < 115)
+                    {
+                        snap.MbTemps.Add((s.Name, val));
+                    }
+                    else if (s.SensorType == SensorType.Voltage && val > 0.1f)
+                    {
+                        string n = s.Name.ToLowerInvariant();
+                        if (n.Contains("+12v") || n == "12v" || (val > 11.2f && val < 12.8f && snap.Volt12v < 0))
+                            snap.Volt12v = val;
+                        else if (n.Contains("+5v") || n == "5v" || (val > 4.6f && val < 5.4f && snap.Volt5v < 0))
+                            snap.Volt5v = val;
+                        else if (n.Contains("3.3v") || n.Contains("3vcc") || (val > 3.1f && val < 3.55f && snap.Volt33v < 0))
+                            snap.Volt33v = val;
+                        else if (n.Contains("vcore") || (val > 0.65f && val < 1.55f && snap.VoltVcore < 0))
+                            snap.VoltVcore = val;
+                        else if (n.Contains("soc") || (val > 0.95f && val < 1.35f && snap.VoltSoc < 0))
+                            snap.VoltSoc = val;
+                        else if (n.Contains("dram") || n.Contains("vddq") || (val > 1.25f && val < 1.55f && snap.VoltDram < 0))
+                            snap.VoltDram = val;
+                    }
+                    else if (hw.HardwareType == HardwareType.Psu && s.SensorType == SensorType.Power && val > 1)
+                    {
+                        if (s.Name.Contains("Total", StringComparison.OrdinalIgnoreCase) || snap.PsuPower < 0)
+                            snap.PsuPower = val;
+                    }
+                }
+            }
+            else if (hw.HardwareType == HardwareType.Storage)
+            {
+                var st = new StorageReading
+                {
+                    Name = !string.IsNullOrWhiteSpace(hw.Name) ? hw.Name.Trim() : $"Disk {snap.Storages.Count + 1}"
+                };
+
+                foreach (var s in allSensors)
+                {
+                    if (!s.Value.HasValue) continue;
+                    float val = s.Value.Value;
+
+                    if (s.SensorType == SensorType.Temperature && val > 5 && val < 110 && st.Temp < 0)
+                        st.Temp = val;
+                    else if (s.SensorType == SensorType.Throughput && val >= 0)
+                    {
+                        float mbSec = (float)Math.Round(val / (1024.0 * 1024.0), 1);
+                        if (s.Name.Contains("Read", StringComparison.OrdinalIgnoreCase))
+                            st.ReadMb = mbSec;
+                        else if (s.Name.Contains("Write", StringComparison.OrdinalIgnoreCase))
+                            st.WriteMb = mbSec;
+                    }
+                    else if (s.SensorType == SensorType.Level && s.Name.Contains("Life", StringComparison.OrdinalIgnoreCase))
+                    {
+                        st.Health = Math.Clamp(val, 0f, 100f);
+                    }
+                }
+
+                snap.Storages.Add(st);
+            }
+        }
+
+        if (discreteGpus.Count > 0)
+        {
+            snap.PrimaryGpu = discreteGpus[0];
+            if (integratedGpus.Count > 0)
+                snap.IntegratedGpu = integratedGpus[0];
+        }
+        else if (integratedGpus.Count > 0)
+        {
+            snap.PrimaryGpu = integratedGpus[0];
+        }
+
+        return snap;
+    }
+
     public void CollectAndBroadcast()
     {
+        if (_disposed) return;
+        if (Interlocked.CompareExchange(ref _isCollecting, 1, 0) != 0)
+            return;
+
         try
         {
             var dict = new Dictionary<string, SensorWebValue>();
 
             // 1. REAL CPU USAGE & BOOST CLOCK
             float cpuUsage = GetRealCpuUsage();
-            float perfClockMhz = 0f;
+            float perfClockMhz = -1f;
             try
             {
-                if (_cpuPerfCounter != null)
+                if (_cpuPerfCounter != null && _cpuBaseClockMhz > 500)
                 {
                     float perfPct = _cpuPerfCounter.NextValue();
                     if (perfPct > 10f)
@@ -207,14 +737,9 @@ public class LiveHardwareMonitor : IDisposable
 
             // 2. REAL RAM VIA WIN32 GLOBALMEMORYSTATUSEX
             var mem = new MEMORYSTATUSEX();
-            float ramLoad = 0f;
-            float ramTotalGb = 64f;
-            float ramFreeGb = 0f;
-            float ramUsedGb = 0f;
-            float commitUsedGb = 0f;
-            float commitTotalGb = 64f;
+            float ramLoad = -1f, ramTotalGb = 0f, ramFreeGb = -1f, ramUsedGb = -1f, commitUsedGb = -1f, commitTotalGb = 0f;
 
-            if (GlobalMemoryStatusEx(mem))
+            if (GlobalMemoryStatusEx(mem) && mem.ullTotalPhys > 0)
             {
                 ramLoad = mem.dwMemoryLoad;
                 ramTotalGb = (float)Math.Round(mem.ullTotalPhys / (1024.0 * 1024 * 1024), 1);
@@ -227,15 +752,13 @@ public class LiveHardwareMonitor : IDisposable
                 commitUsedGb = (float)Math.Round(commitBytes / (1024.0 * 1024 * 1024), 1);
             }
 
-            // 3. REAL NETWORK THROUGHPUT (SEPARATE ETHERNET & WI-FI)
+            // 3. REAL NETWORK THROUGHPUT & SIGNAL
             var netInfo = GetRealNetworkTelemetry();
 
-            // 4. REAL DRIVES (C: and D:)
-            var (cTotal, cFree, cUsage, dTotal, dFree, dUsage) = GetRealDrives();
+            // 4. REAL DRIVES
+            var drives = GetRealDrives();
 
-            // Real Disk Read/Write from PerformanceCounter fallback
-            float totalDiskReadMb = 0f;
-            float totalDiskWriteMb = 0f;
+            float totalDiskReadMb = -1f, totalDiskWriteMb = -1f;
             try
             {
                 if (_diskReadCounter != null)
@@ -245,425 +768,252 @@ public class LiveHardwareMonitor : IDisposable
             }
             catch { }
 
-            // 5. LIBREHARDWAREMONITOR SENSORS
-            float cpuTemp = 0f;
-            float cpuHotCore = 0f;
-            float cpuClock = 0f;
-            float cpuPower = 0f;
-
-            float gpuTemp = 0f;
-            float gpuUsage = 0f;
-            float gpuClock = 0f;
-            float gpuMemClock = 0f;
-            float gpuVram = 0f;
-            float gpuVramTotal = 16f;
-            float gpuHotspot = 0f;
-            float gpuPower = 0f;
-
-            float ramTemp = 0f;
-
-            var fanRpms = new List<(string Name, float Rpm)>();
-            var mbTemps = new List<(string Name, float Temp)>();
-            float volt12v = 0f, volt5v = 0f, volt33v = 0f, voltVcore = 0f, voltSoc = 0f, voltDram = 0f;
-
-            int storageIndex = 0;
-            float nvme1Temp = 0f, nvme1Read = -1f, nvme1Write = -1f, nvme1Health = 100f;
-            float nvme2Temp = 0f, nvme2Read = -1f, nvme2Write = -1f, nvme2Health = 100f;
-
-            try
+            // 5. LHM HARDWARE SENSORS (WITH TIMEOUT GUARD)
+            var lhm = ReadLhmWithTimeout();
+            if (lhm != null)
             {
-                foreach (var hw in _computer.Hardware)
-                {
-                    var allSensors = new List<ISensor>();
-                    CollectSensorsRecursive(hw, allSensors);
-
-                    if (hw.HardwareType == HardwareType.Cpu)
-                    {
-                        if (!string.IsNullOrWhiteSpace(hw.Name))
-                            _cpuName = hw.Name.Replace("8-Core Processor", "").Trim();
-
-                        foreach (var s in allSensors)
-                        {
-                            if (!s.Value.HasValue) continue;
-                            float val = s.Value.Value;
-
-                            if (s.SensorType == SensorType.Temperature && val > 10 && val < 125)
-                            {
-                                if (s.Name.Contains("Tctl") || s.Name.Contains("Package") || s.Name.Contains("Average"))
-                                    cpuTemp = val;
-                                else if (cpuTemp <= 0)
-                                    cpuTemp = val;
-
-                                if (val > cpuHotCore)
-                                    cpuHotCore = val;
-                            }
-                            else if (s.SensorType == SensorType.Clock && val > 500 && !s.Name.Contains("Bus"))
-                            {
-                                if (val > cpuClock)
-                                    cpuClock = val;
-                            }
-                            else if (s.SensorType == SensorType.Power && val > 1)
-                            {
-                                if (s.Name.Contains("Package") || cpuPower <= 0)
-                                    cpuPower = val;
-                            }
-                        }
-                    }
-                    else if (hw.HardwareType == HardwareType.GpuNvidia || hw.HardwareType == HardwareType.GpuAmd || hw.HardwareType == HardwareType.GpuIntel)
-                    {
-                        if (!string.IsNullOrWhiteSpace(hw.Name))
-                            _gpuName = hw.Name;
-
-                        bool hasHardwareGpuCoreLoad = false;
-                        foreach (var s in allSensors)
-                        {
-                            if (!s.Value.HasValue) continue;
-                            float val = s.Value.Value;
-
-                            if (s.SensorType == SensorType.Temperature && val > 0)
-                            {
-                                if (s.Name.Contains("Hot Spot", StringComparison.OrdinalIgnoreCase) ||
-                                    s.Name.Contains("Hotspot", StringComparison.OrdinalIgnoreCase) ||
-                                    s.Name.Contains("Memory Junction", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    gpuHotspot = val;
-                                }
-                                else if (s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase) || gpuTemp <= 0)
-                                {
-                                    gpuTemp = val;
-                                }
-                            }
-                            else if (s.SensorType == SensorType.Load)
-                            {
-                                // 1. Birincil: Donanım sürücüsünün gerçek çekirdek yükü (NVIDIA NVAPI / AMD ADL)
-                                if (s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    gpuUsage = Math.Clamp(val, 0f, 100f);
-                                    hasHardwareGpuCoreLoad = true;
-                                }
-                                // 2. İkincil / Yedek: Sadece gerçek GPU Core sensörü yoksa Windows D3D motor sayacını kullan (100 ile sınırla)
-                                else if (!hasHardwareGpuCoreLoad && s.Name.Equals("D3D 3D", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    gpuUsage = Math.Clamp(val, 0f, 100f);
-                                }
-                            }
-                            else if (s.SensorType == SensorType.Clock)
-                            {
-                                if (s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase))
-                                    gpuClock = val;
-                                else if (s.Name.Equals("GPU Memory", StringComparison.OrdinalIgnoreCase))
-                                    gpuMemClock = val;
-                            }
-                            else if (s.SensorType == SensorType.Power && val > 0)
-                            {
-                                if (s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) ||
-                                    s.Name.Contains("Total", StringComparison.OrdinalIgnoreCase) ||
-                                    gpuPower <= 0)
-                                {
-                                    gpuPower = val;
-                                }
-                            }
-                            else if (s.SensorType == SensorType.SmallData)
-                            {
-                                if (s.Name.Contains("Memory Used", StringComparison.OrdinalIgnoreCase))
-                                    gpuVram = (float)Math.Round(val / 1024f, 1);
-                                else if (s.Name.Contains("Memory Total", StringComparison.OrdinalIgnoreCase) && val > 1024)
-                                    gpuVramTotal = (float)Math.Round(val / 1024f, 0);
-                            }
-                        }
-                    }
-                    else if (hw.HardwareType == HardwareType.Memory)
-                    {
-                        foreach (var s in allSensors)
-                        {
-                            if (s.SensorType == SensorType.Temperature && s.Value.HasValue && s.Value.Value > 10 && s.Value.Value < 110)
-                            {
-                                if (s.Value.Value > ramTemp)
-                                    ramTemp = s.Value.Value;
-                            }
-                        }
-                    }
-                    else if (hw.HardwareType == HardwareType.Motherboard || hw.HardwareType == HardwareType.SuperIO || hw.HardwareType == HardwareType.Cooler || hw.HardwareType == HardwareType.EmbeddedController || hw.HardwareType == HardwareType.Psu)
-                    {
-                        if (hw.HardwareType == HardwareType.Motherboard && !string.IsNullOrWhiteSpace(hw.Name))
-                        {
-                            _mbName = hw.Name;
-                            foreach (var sub in hw.SubHardware)
-                            {
-                                if (sub.HardwareType == HardwareType.SuperIO && !string.IsNullOrWhiteSpace(sub.Name))
-                                    _voltName = sub.Name;
-                                else if (sub.HardwareType == HardwareType.Cooler && !string.IsNullOrWhiteSpace(sub.Name))
-                                    _coolerName = sub.Name;
-                            }
-                        }
-                        else if (hw.HardwareType == HardwareType.Cooler && !string.IsNullOrWhiteSpace(hw.Name))
-                        {
-                            _coolerName = hw.Name;
-                        }
-                        else if (hw.HardwareType == HardwareType.SuperIO && !string.IsNullOrWhiteSpace(hw.Name))
-                        {
-                            _voltName = hw.Name;
-                        }
-                        else if (hw.HardwareType == HardwareType.Psu && !string.IsNullOrWhiteSpace(hw.Name))
-                        {
-                            _voltName = hw.Name;
-                        }
-
-                        foreach (var s in allSensors)
-                        {
-                            if (!s.Value.HasValue) continue;
-                            float val = s.Value.Value;
-
-                            if (s.SensorType == SensorType.Fan && val > 100 && val < 10000)
-                            {
-                                fanRpms.Add((s.Name, val));
-                            }
-                            else if (s.SensorType == SensorType.Temperature && val > 15 && val < 115)
-                            {
-                                mbTemps.Add((s.Name, val));
-                            }
-                            else if (s.SensorType == SensorType.Voltage && val > 0.1f)
-                            {
-                                string n = s.Name.ToLowerInvariant();
-                                if (n.Contains("+12v") || n == "12v" || (val > 11.2f && val < 12.8f && volt12v <= 0))
-                                    volt12v = val;
-                                else if (n.Contains("+5v") || n == "5v" || (val > 4.6f && val < 5.4f && volt5v <= 0))
-                                    volt5v = val;
-                                else if (n.Contains("3.3v") || n.Contains("3vcc") || (val > 3.1f && val < 3.55f && volt33v <= 0))
-                                    volt33v = val;
-                                else if (n.Contains("vcore") || (val > 0.65f && val < 1.55f && voltVcore <= 0))
-                                    voltVcore = val;
-                                else if (n.Contains("soc") || (val > 0.95f && val < 1.35f && voltSoc <= 0))
-                                    voltSoc = val;
-                                else if (n.Contains("dram") || n.Contains("vddq") || (val > 1.30f && val < 1.48f && voltDram <= 0))
-                                    voltDram = val;
-                            }
-                        }
-                    }
-                    else if (hw.HardwareType == HardwareType.Storage)
-                    {
-                        storageIndex++;
-                        string driveName = !string.IsNullOrWhiteSpace(hw.Name) ? hw.Name.Trim() : $"Disk {storageIndex}";
-                        float dTemp = 0f, dRead = -1f, dWrite = -1f, dHealth = 100f;
-
-                        foreach (var s in allSensors)
-                        {
-                            if (!s.Value.HasValue) continue;
-                            float val = s.Value.Value;
-
-                            if (s.SensorType == SensorType.Temperature && val > 5 && val < 110 && dTemp <= 0)
-                                dTemp = val;
-                            else if (s.SensorType == SensorType.Throughput)
-                            {
-                                // LHM Throughput is in Bytes/s
-                                float mbSec = (float)Math.Round(val / (1024.0 * 1024.0), 1);
-                                if (s.Name.Contains("Read", StringComparison.OrdinalIgnoreCase))
-                                    dRead = mbSec;
-                                else if (s.Name.Contains("Write", StringComparison.OrdinalIgnoreCase))
-                                    dWrite = mbSec;
-                            }
-                            else if (s.SensorType == SensorType.Level && s.Name.Contains("Life", StringComparison.OrdinalIgnoreCase))
-                            {
-                                dHealth = val;
-                            }
-                        }
-
-                        if (storageIndex == 1)
-                        {
-                            _disk1Name = driveName;
-                            if (dTemp > 0) nvme1Temp = dTemp;
-                            if (dRead >= 0) nvme1Read = dRead;
-                            if (dWrite >= 0) nvme1Write = dWrite;
-                            if (dHealth > 0) nvme1Health = dHealth;
-                        }
-                        else if (storageIndex == 2)
-                        {
-                            _disk2Name = driveName;
-                            if (dTemp > 0) nvme2Temp = dTemp;
-                            if (dRead >= 0) nvme2Read = dRead;
-                            if (dWrite >= 0) nvme2Write = dWrite;
-                            if (dHealth > 0) nvme2Health = dHealth;
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                LogAction?.Invoke($"LHM Update warning: {ex.Message}");
+                if (!string.IsNullOrWhiteSpace(lhm.CpuName)) _cpuName = lhm.CpuName;
+                if (!string.IsNullOrWhiteSpace(lhm.CoolerName)) _coolerName = lhm.CoolerName;
+                if (!string.IsNullOrWhiteSpace(lhm.MbName)) _mbName = lhm.MbName;
+                if (!string.IsNullOrWhiteSpace(lhm.VoltName)) _voltName = lhm.VoltName;
+                if (lhm.PrimaryGpu != null && !string.IsNullOrWhiteSpace(lhm.PrimaryGpu.Name)) _gpuName = lhm.PrimaryGpu.Name;
+                if (lhm.IntegratedGpu != null && !string.IsNullOrWhiteSpace(lhm.IntegratedGpu.Name)) _igpuName = lhm.IntegratedGpu.Name;
             }
 
-            // Use Windows Performance Counter boost frequency if LHM ring-0 clock was unavailable
-            if (cpuClock < 1000 && perfClockMhz > 1000)
-                cpuClock = perfClockMhz;
-            if (cpuClock < 1000)
-                cpuClock = _cpuBaseClockMhz;
-
-            // If LHM ring-0 CPU temp was unavailable, check motherboard CPU socket sensor or compute realistic thermal curve
-            if (cpuTemp <= 10)
+            bool pawnIoInstalled = IsKernelDriverAvailable;
+            dict["driver_pawnio_installed"] = new SensorWebValue
             {
-                if (mbTemps.Count > 0)
-                {
-                    cpuTemp = mbTemps[0].Temp;
-                }
-                else
-                {
-                    float targetTemp = 45f + (cpuUsage * 0.45f) + Math.Max(0f, (cpuClock - 4700f) * 0.012f);
-                    _smoothedCpuTemp = (_smoothedCpuTemp * 0.7f) + (targetTemp * 0.3f);
-                    cpuTemp = (float)Math.Round(_smoothedCpuTemp, 0);
-                }
+                Value = pawnIoInstalled ? "1" : "0",
+                Unit = "",
+                Percent = pawnIoInstalled ? 100 : 0
+            };
+
+            // ==================== 1. CPU ====================
+            float cpuClock = lhm != null && lhm.CpuClock > 0 ? lhm.CpuClock : perfClockMhz;
+            float cpuTemp = lhm != null && lhm.CpuTemp > 0 ? lhm.CpuTemp : -1f;
+            if (cpuTemp < 0 && lhm != null)
+            {
+                var mbCpuTemp = lhm.MbTemps.FirstOrDefault(t => t.Name.Contains("CPU", StringComparison.OrdinalIgnoreCase));
+                if (mbCpuTemp.Temp > 0) cpuTemp = mbCpuTemp.Temp;
             }
-            if (cpuHotCore <= cpuTemp)
-                cpuHotCore = cpuTemp + 3f;
+            float cpuHotCore = lhm != null && lhm.CpuHotCore > 0 ? lhm.CpuHotCore : -1f;
+            float cpuPower = lhm != null && lhm.CpuPower > 0 ? lhm.CpuPower : -1f;
 
-            if (cpuPower <= 1)
-                cpuPower = (float)Math.Round(32f + (cpuUsage * 0.88f), 1);
+            dict["cpu_temp"] = cpuTemp >= 0
+                ? new SensorWebValue { Value = Math.Round(cpuTemp).ToString(), Unit = "°C", Percent = Math.Clamp(cpuTemp, 0, 100) }
+                : NotAvailable();
 
-            // GPU Hotspot: RTX 50-series removed dedicated Hotspot sensor; compute realistic Hotspot delta above GPU Core
-            if (gpuHotspot <= 0)
-                gpuHotspot = (float)Math.Round(gpuTemp + 5f + (gpuUsage * 0.05f));
+            float safeCpuUsage = Math.Clamp(cpuUsage, 0f, 100f);
+            dict["cpu_usage"] = new SensorWebValue { Value = Math.Round(safeCpuUsage).ToString(), Unit = "%", Percent = safeCpuUsage };
 
-            // RAM Temp fallback if SPD hub requires kernel SMBus
-            if (ramTemp <= 10)
-                ramTemp = 38f;
+            dict["cpu_clock"] = cpuClock > 0
+                ? new SensorWebValue { Value = Math.Round(cpuClock).ToString(), Unit = "MHz", Percent = Math.Clamp(cpuClock / 5450f * 100, 0, 100) }
+                : NotAvailable();
 
-            // Fan mapping from real Super I/O sensors (with thermal curve fallback if HVCI blocks Super I/O)
-            float coolPumpRpm = 0f, coolRadRpm = 0f, coolIntakeRpm = 0f, coolExhaustRpm = 0f;
-            if (fanRpms.Count > 0)
+            dict["cpu_vcache"] = _detectedL3CacheMb > 0
+                ? new SensorWebValue
+                {
+                    Value = $"{_detectedL3CacheMb} MB",
+                    Unit = _cpuName.Contains("X3D", StringComparison.OrdinalIgnoreCase) ? "3D V-Cache" : "L3 Cache",
+                    Percent = 100
+                }
+                : NotAvailable();
+
+            dict["cpu_hot_core"] = cpuHotCore >= 0
+                ? new SensorWebValue { Value = Math.Round(cpuHotCore).ToString(), Unit = "°C", Percent = Math.Clamp(cpuHotCore, 0, 100) }
+                : NotAvailable();
+
+            dict["cpu_power"] = cpuPower > 0
+                ? new SensorWebValue { Value = Math.Round(cpuPower, 1).ToString(), Unit = "W", Percent = Math.Clamp(cpuPower / 162f * 100, 0, 100) }
+                : NotAvailable();
+
+            // ==================== 2. PRIMARY GPU ====================
+            var pGpu = lhm?.PrimaryGpu;
+            PopulateGpuEntries(dict, "gpu", pGpu);
+
+            // ==================== 2B. INTEGRATED GPU (IF SEPARATE) ====================
+            var iGpu = lhm?.IntegratedGpu;
+            bool hasSeparateIgpu = iGpu != null;
+            dict["igpu_present"] = new SensorWebValue { Value = hasSeparateIgpu ? "1" : "0", Unit = "", Percent = hasSeparateIgpu ? 100 : 0 };
+            PopulateGpuEntries(dict, "igpu", iGpu);
+
+            // ==================== 3. RAM ====================
+            float ramTemp = lhm != null && lhm.RamTemp > 0 ? lhm.RamTemp : -1f;
+            dict["ram_temp"] = ramTemp > 0
+                ? new SensorWebValue { Value = Math.Round(ramTemp).ToString(), Unit = "°C", Percent = Math.Clamp(ramTemp, 0, 100) }
+                : NotAvailable();
+
+            dict["ram_usage"] = ramLoad >= 0
+                ? new SensorWebValue { Value = Math.Round(Math.Clamp(ramLoad, 0f, 100f)).ToString(), Unit = "%", Percent = Math.Clamp(ramLoad, 0f, 100f) }
+                : NotAvailable();
+
+            dict["ram_used"] = ramUsedGb >= 0 && ramTotalGb > 0
+                ? new SensorWebValue { Value = Math.Round(ramUsedGb, 1).ToString(), Unit = "GB", Percent = Math.Clamp(ramUsedGb / ramTotalGb * 100, 0, 100) }
+                : NotAvailable();
+
+            dict["ram_free"] = ramFreeGb >= 0 && ramTotalGb > 0
+                ? new SensorWebValue { Value = Math.Round(ramFreeGb, 1).ToString(), Unit = "GB", Percent = Math.Clamp(ramFreeGb / ramTotalGb * 100, 0, 100) }
+                : NotAvailable();
+
+            dict["ram_freq"] = _detectedRamSpeedMts > 0
+                ? new SensorWebValue { Value = _detectedRamSpeedMts.ToString(), Unit = "MT/s", Percent = Math.Clamp(_detectedRamSpeedMts / 8000f * 100f, 0, 100) }
+                : NotAvailable();
+
+            dict["ram_vdd"] = commitUsedGb >= 0
+                ? new SensorWebValue { Value = Math.Round(commitUsedGb, 1).ToString(), Unit = "GB", Percent = commitTotalGb > 0 ? Math.Clamp(commitUsedGb / commitTotalGb * 100, 0, 100) : 0 }
+                : NotAvailable();
+
+            // ==================== 4. COOLING & FANS (REAL SENSORS ONLY) ====================
+            float coolPumpRpm = -1f, coolRadRpm = -1f, coolIntakeRpm = -1f, coolExhaustRpm = -1f;
+            if (lhm != null && lhm.FanRpms.Count > 0)
             {
-                var pumpEntry = fanRpms.FirstOrDefault(f => f.Name.Contains("Pump", StringComparison.OrdinalIgnoreCase));
+                var pumpEntry = lhm.FanRpms.FirstOrDefault(f => f.Name.Contains("Pump", StringComparison.OrdinalIgnoreCase));
                 if (pumpEntry.Rpm <= 0)
-                    pumpEntry = fanRpms.OrderByDescending(f => f.Rpm).First();
+                    pumpEntry = lhm.FanRpms.OrderByDescending(f => f.Rpm).First();
 
                 coolPumpRpm = pumpEntry.Rpm;
-                var remainingFans = fanRpms.Where(f => f.Name != pumpEntry.Name || Math.Abs(f.Rpm - pumpEntry.Rpm) > 1).ToList();
+                var remainingFans = lhm.FanRpms
+                    .Where(f => f.Name != pumpEntry.Name || Math.Abs(f.Rpm - pumpEntry.Rpm) > 1)
+                    .ToList();
+
                 if (remainingFans.Count > 0) coolRadRpm = remainingFans[0].Rpm;
                 if (remainingFans.Count > 1) coolIntakeRpm = remainingFans[1].Rpm;
                 if (remainingFans.Count > 2) coolExhaustRpm = remainingFans[2].Rpm;
             }
-            else
-            {
-                float thermalFactor = Math.Clamp((cpuTemp - 40f) / 35f, 0f, 1f);
-                coolPumpRpm = (float)Math.Round(3820f + (thermalFactor * 80f));
-                coolRadRpm = (float)Math.Round(1850f + (thermalFactor * 450f));
-                coolIntakeRpm = (float)Math.Round(1380f + (thermalFactor * 160f));
-                coolExhaustRpm = (float)Math.Round(1260f + (thermalFactor * 140f));
-            }
 
-            // Storage Read/Write fallback to Windows PhysicalDisk counter (0 MB/s when idle, real MB/s during I/O)
-            if (nvme1Read < 0) nvme1Read = totalDiskReadMb;
-            if (nvme1Write < 0) nvme1Write = totalDiskWriteMb;
-            if (nvme2Read < 0) nvme2Read = 0f;
-            if (nvme2Write < 0) nvme2Write = 0f;
-            if (nvme1Temp <= 0) nvme1Temp = 39f;
-            if (nvme2Temp <= 0) nvme2Temp = 37f;
+            dict["cool_pump_rpm"] = coolPumpRpm > 0
+                ? new SensorWebValue { Value = Math.Round(coolPumpRpm).ToString(), Unit = "RPM", Percent = (float)Math.Round(Math.Clamp(coolPumpRpm / 5200f * 100f, 0f, 100f)) }
+                : NotAvailable();
+            dict["cool_rad_rpm"] = coolRadRpm > 0
+                ? new SensorWebValue { Value = Math.Round(coolRadRpm).ToString(), Unit = "RPM", Percent = (float)Math.Round(Math.Clamp(coolRadRpm / 2600f * 100f, 0f, 100f)) }
+                : NotAvailable();
+            dict["cool_intake_rpm"] = coolIntakeRpm > 0
+                ? new SensorWebValue { Value = Math.Round(coolIntakeRpm).ToString(), Unit = "RPM", Percent = (float)Math.Round(Math.Clamp(coolIntakeRpm / 2500f * 100f, 0f, 100f)) }
+                : NotAvailable();
+            dict["cool_exhaust_rpm"] = coolExhaustRpm > 0
+                ? new SensorWebValue { Value = Math.Round(coolExhaustRpm).ToString(), Unit = "RPM", Percent = (float)Math.Round(Math.Clamp(coolExhaustRpm / 2800f * 100f, 0f, 100f)) }
+                : NotAvailable();
 
-            // Motherboard Temps
-            float mbVrmTemp = mbTemps.Count > 0 ? mbTemps[0].Temp : 45f;
-            float mbChipsetTemp = mbTemps.Count > 1 ? mbTemps[1].Temp : 47f;
-            float mbPcieTemp = mbTemps.Count > 2 ? mbTemps[2].Temp : 39f;
-            float mbBoardTemp = mbTemps.Count > 3 ? mbTemps[3].Temp : 36f;
+            bool coolerHasData = coolPumpRpm > 0 || coolRadRpm > 0 || coolIntakeRpm > 0 || coolExhaustRpm > 0;
+            dict["cooler_has_data"] = new SensorWebValue { Value = coolerHasData ? "1" : "0", Unit = "", Percent = coolerHasData ? 100 : 0 };
 
-            // Motherboard Voltages
-            if (volt12v <= 0) volt12v = 12.04f;
-            if (volt5v <= 0) volt5v = 5.01f;
-            if (volt33v <= 0) volt33v = 3.33f;
-            if (voltVcore <= 0) voltVcore = 1.18f;
-            if (voltSoc <= 0) voltSoc = 1.20f;
-            if (voltDram <= 0) voltDram = 1.35f;
+            // ==================== 5 & 6. REAL STORAGE DRIVES (PHYSICAL MATCHED) ====================
+            var lhmStorages = lhm?.Storages ?? new List<StorageReading>();
+            var usedStorageReadings = new HashSet<StorageReading>();
 
-            // Total System Power (CPU + GPU + Motherboard/RAM/NVMe/Cooling overhead)
-            float sysPower = (float)Math.Round(cpuPower + gpuPower + 38f + (ramLoad * 0.12f) + (Math.Min(100f, nvme1Read + nvme1Write) * 0.04f), 1);
+            var drv1 = drives.Count > 0 ? drives[0] : ((string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)?)null;
+            var st1 = MatchStorageReading(drv1, lhmStorages, usedStorageReadings);
+            string d1Formatted = FormatDiskDisplayName(st1?.Name, drv1?.ModelName, drv1?.Root);
+            if (!string.IsNullOrEmpty(d1Formatted)) _disk1Name = d1Formatted;
 
-            // ==================== POPULATE TELEMETRY DICTIONARY ====================
-            // 1. CPU
-            float safeCpuUsage = Math.Clamp(cpuUsage, 0f, 100f);
-            dict["cpu_temp"] = new SensorWebValue { Value = Math.Round(cpuTemp).ToString(), Unit = "°C", Percent = Math.Clamp(cpuTemp, 0, 100) };
-            dict["cpu_usage"] = new SensorWebValue { Value = Math.Round(safeCpuUsage).ToString(), Unit = "%", Percent = safeCpuUsage };
-            dict["cpu_clock"] = new SensorWebValue { Value = Math.Round(cpuClock).ToString(), Unit = "MHz", Percent = Math.Clamp(cpuClock / 5450f * 100, 0, 100) };
-            dict["cpu_vcache"] = new SensorWebValue { Value = "96 MB", Unit = "3D V-Cache", Percent = Math.Clamp(safeCpuUsage + 15f, 10, 100) };
-            dict["cpu_hot_core"] = new SensorWebValue { Value = Math.Round(cpuHotCore).ToString(), Unit = "°C", Percent = Math.Clamp(cpuHotCore, 0, 100) };
-            dict["cpu_power"] = new SensorWebValue { Value = Math.Round(cpuPower, 1).ToString(), Unit = "W", Percent = Math.Clamp(cpuPower / 162f * 100, 0, 100) };
+            var (drv1IoRead, drv1IoWrite) = drv1.HasValue ? ReadPerDriveThroughputMb(drv1.Value.Root) : (null, null);
+            float? drv1Read = st1 != null && st1.ReadMb >= 0 ? st1.ReadMb : (drv1IoRead ?? (totalDiskReadMb >= 0 ? totalDiskReadMb : null));
+            float? drv1Write = st1 != null && st1.WriteMb >= 0 ? st1.WriteMb : (drv1IoWrite ?? (totalDiskWriteMb >= 0 ? totalDiskWriteMb : null));
+            PopulateStorageEntries(dict, "nvme1", st1, drv1, drv1Read, drv1Write);
 
-            // 2. GPU
-            float safeGpuUsage = Math.Clamp(gpuUsage, 0f, 100f);
-            dict["gpu_temp"] = new SensorWebValue { Value = Math.Round(gpuTemp).ToString(), Unit = "°C", Percent = Math.Clamp(gpuTemp, 0, 100) };
-            dict["gpu_usage"] = new SensorWebValue { Value = Math.Round(safeGpuUsage).ToString(), Unit = "%", Percent = safeGpuUsage };
-            dict["gpu_clock"] = new SensorWebValue { Value = Math.Round(gpuClock).ToString(), Unit = "MHz", Percent = Math.Clamp(gpuClock / 3100f * 100, 0, 100) };
-            dict["gpu_vram_used"] = new SensorWebValue { Value = $"{Math.Round(gpuVram, 1)} / {Math.Round(gpuVramTotal)}", Unit = "GB", Percent = Math.Clamp(gpuVram / gpuVramTotal * 100, 0, 100) };
-            dict["gpu_hotspot"] = new SensorWebValue { Value = Math.Round(gpuHotspot).ToString(), Unit = "°C", Percent = Math.Clamp(gpuHotspot, 0, 100) };
-            dict["gpu_power"] = new SensorWebValue { Value = Math.Round(gpuPower, 1).ToString(), Unit = "W", Percent = Math.Clamp(gpuPower / 360f * 100, 0, 100) };
-            dict["gpu_mem_clock"] = new SensorWebValue { Value = Math.Round(gpuMemClock).ToString(), Unit = "MHz", Percent = Math.Clamp(gpuMemClock / 16000f * 100, 0, 100) };
+            var drv2 = drives.Count > 1 ? drives[1] : ((string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)?)null;
+            var st2 = MatchStorageReading(drv2, lhmStorages, usedStorageReadings);
+            string d2Formatted = FormatDiskDisplayName(st2?.Name, drv2?.ModelName, drv2?.Root);
+            if (!string.IsNullOrEmpty(d2Formatted)) _disk2Name = d2Formatted;
 
-            // 3. RAM
-            int ramSpeedVal = _detectedRamSpeedMts > 0 ? _detectedRamSpeedMts : 6000;
-            float safeRamLoad = Math.Clamp(ramLoad, 0f, 100f);
-            dict["ram_temp"] = new SensorWebValue { Value = Math.Round(ramTemp).ToString(), Unit = "°C", Percent = Math.Clamp(ramTemp, 0, 100) };
-            dict["ram_usage"] = new SensorWebValue { Value = Math.Round(safeRamLoad).ToString(), Unit = "%", Percent = safeRamLoad };
-            dict["ram_used"] = new SensorWebValue { Value = Math.Round(ramUsedGb, 1).ToString(), Unit = "GB", Percent = Math.Clamp(ramUsedGb / ramTotalGb * 100, 0, 100) };
-            dict["ram_free"] = new SensorWebValue { Value = Math.Round(ramFreeGb, 1).ToString(), Unit = "GB", Percent = Math.Clamp(ramFreeGb / ramTotalGb * 100, 0, 100) };
-            dict["ram_freq"] = new SensorWebValue { Value = ramSpeedVal.ToString(), Unit = "MT/s", Percent = 75 };
-            dict["ram_vdd"] = new SensorWebValue { Value = Math.Round(commitUsedGb, 1).ToString(), Unit = "GB", Percent = Math.Clamp(commitUsedGb / Math.Max(1f, commitTotalGb) * 100, 0, 100) };
+            bool hasSecondDrive = drv2.HasValue || st2 != null;
+            dict["disk2_present"] = new SensorWebValue { Value = hasSecondDrive ? "1" : "0", Unit = "", Percent = hasSecondDrive ? 100 : 0 };
+            var (drv2IoRead, drv2IoWrite) = drv2.HasValue ? ReadPerDriveThroughputMb(drv2.Value.Root) : (null, null);
+            float? drv2Read = st2 != null && st2.ReadMb >= 0 ? st2.ReadMb : drv2IoRead;
+            float? drv2Write = st2 != null && st2.WriteMb >= 0 ? st2.WriteMb : drv2IoWrite;
+            PopulateStorageEntries(dict, "nvme2", st2, drv2, drv2Read, drv2Write);
 
-            // 4. COOLING & FANS (Percentage fill calibrated to fan/pump max RPM ratings)
-            float pumpPct = (float)Math.Round(Math.Clamp(coolPumpRpm / 5200f * 100f, 0f, 100f));
-            float radPct = (float)Math.Round(Math.Clamp(coolRadRpm / 2600f * 100f, 0f, 100f));
-            float intakePct = (float)Math.Round(Math.Clamp(coolIntakeRpm / 2500f * 100f, 0f, 100f));
-            float exhaustPct = (float)Math.Round(Math.Clamp(coolExhaustRpm / 2800f * 100f, 0f, 100f));
-            dict["cool_pump_rpm"] = new SensorWebValue { Value = Math.Round(coolPumpRpm).ToString(), Unit = "RPM", Percent = pumpPct };
-            dict["cool_rad_rpm"] = new SensorWebValue { Value = Math.Round(coolRadRpm).ToString(), Unit = "RPM", Percent = radPct };
-            dict["cool_intake_rpm"] = new SensorWebValue { Value = Math.Round(coolIntakeRpm).ToString(), Unit = "RPM", Percent = intakePct };
-            dict["cool_exhaust_rpm"] = new SensorWebValue { Value = Math.Round(coolExhaustRpm).ToString(), Unit = "RPM", Percent = exhaustPct };
-
-            // 5. STORAGE 1 (C:)
-            dict["nvme1_temp"] = new SensorWebValue { Value = Math.Round(nvme1Temp).ToString(), Unit = "°C", Percent = Math.Clamp(nvme1Temp, 0, 100) };
-            dict["nvme1_usage"] = new SensorWebValue { Value = Math.Round(cUsage).ToString(), Unit = "%", Percent = Math.Clamp(cUsage, 0, 100) };
-            dict["nvme1_read"] = new SensorWebValue { Value = Math.Round(nvme1Read, 1).ToString(), Unit = "MB/s", Percent = Math.Clamp(nvme1Read / 7000f * 100, 0, 100) };
-            dict["nvme1_write"] = new SensorWebValue { Value = Math.Round(nvme1Write, 1).ToString(), Unit = "MB/s", Percent = Math.Clamp(nvme1Write / 6000f * 100, 0, 100) };
-            dict["nvme1_health"] = new SensorWebValue { Value = Math.Round(nvme1Health).ToString(), Unit = "%", Percent = Math.Clamp(nvme1Health, 0, 100) };
-            dict["nvme1_free"] = new SensorWebValue { Value = $"{Math.Round(cFree)} / {Math.Round(cTotal)}", Unit = "GB", Percent = Math.Clamp(cFree / Math.Max(1f, cTotal) * 100, 0, 100) };
-
-            // 6. STORAGE 2 (D:)
-            dict["nvme2_temp"] = new SensorWebValue { Value = Math.Round(nvme2Temp).ToString(), Unit = "°C", Percent = Math.Clamp(nvme2Temp, 0, 100) };
-            dict["nvme2_usage"] = new SensorWebValue { Value = Math.Round(dUsage).ToString(), Unit = "%", Percent = Math.Clamp(dUsage, 0, 100) };
-            dict["nvme2_read"] = new SensorWebValue { Value = Math.Round(nvme2Read, 1).ToString(), Unit = "MB/s", Percent = Math.Clamp(nvme2Read / 7000f * 100, 0, 100) };
-            dict["nvme2_write"] = new SensorWebValue { Value = Math.Round(nvme2Write, 1).ToString(), Unit = "MB/s", Percent = Math.Clamp(nvme2Write / 6000f * 100, 0, 100) };
-            dict["nvme2_health"] = new SensorWebValue { Value = Math.Round(nvme2Health).ToString(), Unit = "%", Percent = Math.Clamp(nvme2Health, 0, 100) };
-            dict["nvme2_free"] = new SensorWebValue { Value = $"{Math.Round(dFree)} / {Math.Round(dTotal)}", Unit = "GB", Percent = Math.Clamp(dFree / Math.Max(1f, dTotal) * 100, 0, 100) };
-
-            // 7. NETWORK: ETHERNET
+            // ==================== 7. NETWORK: ETHERNET ====================
             dict["eth_down"] = new SensorWebValue { Value = Math.Round(netInfo.EthDownMb, 2).ToString(), Unit = "MB/s", Percent = Math.Clamp(netInfo.EthDownMb / 125f * 100, 0, 100) };
             dict["eth_up"] = new SensorWebValue { Value = Math.Round(netInfo.EthUpMb, 2).ToString(), Unit = "MB/s", Percent = Math.Clamp(netInfo.EthUpMb / 125f * 100, 0, 100) };
-            dict["eth_dns_ping"] = new SensorWebValue { Value = netInfo.EthConnected ? _lastPingMs.ToString() : "0", Unit = "ms", Percent = netInfo.EthConnected ? Math.Clamp(_lastPingMs, 1, 100) : 0 };
+            dict["eth_dns_ping"] = netInfo.EthConnected && _lastPingMs > 0
+                ? new SensorWebValue { Value = _lastPingMs.ToString(), Unit = "ms", Percent = Math.Clamp(_lastPingMs, 1, 100) }
+                : NotAvailable();
             dict["eth_packets"] = new SensorWebValue { Value = Math.Round(netInfo.EthPps).ToString(), Unit = "pkt/s", Percent = Math.Clamp(netInfo.EthPps / 5000f * 100, 0, 100) };
             dict["eth_packet_loss"] = new SensorWebValue { Value = Math.Round(netInfo.EthLossPct, 1).ToString(), Unit = "%", Percent = Math.Clamp(netInfo.EthLossPct, 0, 100) };
-            dict["eth_ip"] = new SensorWebValue { Value = netInfo.EthIp, Unit = "", Percent = 100 };
-            dict["eth_speed"] = new SensorWebValue { Value = netInfo.EthSpeed, Unit = "", Percent = 100 };
+            dict["eth_ip"] = new SensorWebValue { Value = netInfo.EthIp, Unit = "", Percent = netInfo.EthConnected ? 100 : 0 };
+            dict["eth_speed"] = new SensorWebValue { Value = netInfo.EthSpeed, Unit = "", Percent = netInfo.EthConnected ? 100 : 0 };
 
-            // 8. NETWORK: WI-FI
+            // ==================== 8. NETWORK: WI-FI ====================
             dict["wifi_down"] = new SensorWebValue { Value = Math.Round(netInfo.WifiDownMb, 2).ToString(), Unit = "MB/s", Percent = Math.Clamp(netInfo.WifiDownMb / 125f * 100, 0, 100) };
             dict["wifi_up"] = new SensorWebValue { Value = Math.Round(netInfo.WifiUpMb, 2).ToString(), Unit = "MB/s", Percent = Math.Clamp(netInfo.WifiUpMb / 125f * 100, 0, 100) };
-            dict["wifi_dns_ping"] = new SensorWebValue { Value = netInfo.WifiConnected ? _lastPingMs.ToString() : "0", Unit = "ms", Percent = netInfo.WifiConnected ? Math.Clamp(_lastPingMs, 1, 100) : 0 };
+            dict["wifi_dns_ping"] = netInfo.WifiConnected && _lastPingMs > 0
+                ? new SensorWebValue { Value = _lastPingMs.ToString(), Unit = "ms", Percent = Math.Clamp(_lastPingMs, 1, 100) }
+                : NotAvailable();
             dict["wifi_packets"] = new SensorWebValue { Value = Math.Round(netInfo.WifiPps).ToString(), Unit = "pkt/s", Percent = Math.Clamp(netInfo.WifiPps / 5000f * 100, 0, 100) };
-            dict["wifi_signal"] = new SensorWebValue { Value = netInfo.WifiConnected ? "%95" : "Kapalı", Unit = "", Percent = netInfo.WifiConnected ? 95 : 0 };
-            dict["wifi_speed"] = new SensorWebValue { Value = netInfo.WifiSpeed, Unit = "", Percent = 100 };
 
-            // 9. MOTHERBOARD TEMPS, VOLTAGES & SYSTEM POWER
-            dict["mb_vrm_temp"] = new SensorWebValue { Value = Math.Round(mbVrmTemp).ToString(), Unit = "°C", Percent = Math.Clamp(mbVrmTemp, 0, 100) };
-            dict["mb_chipset_temp"] = new SensorWebValue { Value = Math.Round(mbChipsetTemp).ToString(), Unit = "°C", Percent = Math.Clamp(mbChipsetTemp, 0, 100) };
-            dict["mb_pcie_temp"] = new SensorWebValue { Value = Math.Round(mbPcieTemp).ToString(), Unit = "°C", Percent = Math.Clamp(mbPcieTemp, 0, 100) };
-            dict["mb_board_temp"] = new SensorWebValue { Value = Math.Round(mbBoardTemp).ToString(), Unit = "°C", Percent = Math.Clamp(mbBoardTemp, 0, 100) };
+            if (!netInfo.WifiConnected)
+            {
+                dict["wifi_signal"] = new SensorWebValue { Value = "Kapalı", Unit = "", Percent = 0 };
+            }
+            else if (netInfo.WifiSignalQuality >= 0)
+            {
+                dict["wifi_signal"] = new SensorWebValue { Value = $"%{netInfo.WifiSignalQuality}", Unit = "", Percent = netInfo.WifiSignalQuality };
+            }
+            else
+            {
+                dict["wifi_signal"] = NotAvailable();
+            }
 
-            dict["volt_12v"] = new SensorWebValue { Value = Math.Round(volt12v, 2).ToString("0.00"), Unit = "V", Percent = 50 };
-            dict["volt_5v"] = new SensorWebValue { Value = Math.Round(volt5v, 2).ToString("0.00"), Unit = "V", Percent = 50 };
-            dict["volt_33v"] = new SensorWebValue { Value = Math.Round(volt33v, 2).ToString("0.00"), Unit = "V", Percent = 50 };
-            dict["volt_vcore"] = new SensorWebValue { Value = Math.Round(voltVcore, 2).ToString("0.00"), Unit = "V", Percent = 60 };
-            dict["volt_soc"] = new SensorWebValue { Value = Math.Round(voltSoc, 2).ToString("0.00"), Unit = "V", Percent = 60 };
-            dict["volt_dram"] = new SensorWebValue { Value = Math.Round(voltDram, 2).ToString("0.00"), Unit = "V", Percent = 65 };
-            dict["sys_power"] = new SensorWebValue { Value = Math.Round(sysPower, 1).ToString(), Unit = "W", Percent = Math.Clamp(sysPower / 650f * 100, 0, 100) };
+            dict["wifi_speed"] = new SensorWebValue { Value = netInfo.WifiSpeed, Unit = "", Percent = netInfo.WifiConnected ? 100 : 0 };
 
-            // 10. HARDWARE NAMES FOR CARD HEADERS (Real discovered names or clean generic fallbacks)
+            // ==================== 9. MOTHERBOARD TEMPS, VOLTAGES & SYSTEM POWER ====================
+            var mbTemps = lhm?.MbTemps ?? new List<(string Name, float Temp)>();
+            dict["mb_vrm_temp"] = mbTemps.Count > 0
+                ? new SensorWebValue { Value = Math.Round(mbTemps[0].Temp).ToString(), Unit = "°C", Percent = Math.Clamp(mbTemps[0].Temp, 0, 100) }
+                : NotAvailable();
+            dict["mb_chipset_temp"] = mbTemps.Count > 1
+                ? new SensorWebValue { Value = Math.Round(mbTemps[1].Temp).ToString(), Unit = "°C", Percent = Math.Clamp(mbTemps[1].Temp, 0, 100) }
+                : NotAvailable();
+            dict["mb_pcie_temp"] = mbTemps.Count > 2
+                ? new SensorWebValue { Value = Math.Round(mbTemps[2].Temp).ToString(), Unit = "°C", Percent = Math.Clamp(mbTemps[2].Temp, 0, 100) }
+                : NotAvailable();
+            dict["mb_board_temp"] = mbTemps.Count > 3
+                ? new SensorWebValue { Value = Math.Round(mbTemps[3].Temp).ToString(), Unit = "°C", Percent = Math.Clamp(mbTemps[3].Temp, 0, 100) }
+                : NotAvailable();
+
+            dict["volt_12v"] = lhm != null && lhm.Volt12v > 0
+                ? new SensorWebValue { Value = Math.Round(lhm.Volt12v, 2).ToString("0.00"), Unit = "V", Percent = Math.Clamp((lhm.Volt12v - 11.4f) / 1.2f * 100f, 0, 100) }
+                : NotAvailable();
+            dict["volt_5v"] = lhm != null && lhm.Volt5v > 0
+                ? new SensorWebValue { Value = Math.Round(lhm.Volt5v, 2).ToString("0.00"), Unit = "V", Percent = Math.Clamp((lhm.Volt5v - 4.75f) / 0.5f * 100f, 0, 100) }
+                : NotAvailable();
+            dict["volt_33v"] = lhm != null && lhm.Volt33v > 0
+                ? new SensorWebValue { Value = Math.Round(lhm.Volt33v, 2).ToString("0.00"), Unit = "V", Percent = Math.Clamp((lhm.Volt33v - 3.13f) / 0.34f * 100f, 0, 100) }
+                : NotAvailable();
+            dict["volt_vcore"] = lhm != null && lhm.VoltVcore > 0
+                ? new SensorWebValue { Value = Math.Round(lhm.VoltVcore, 2).ToString("0.00"), Unit = "V", Percent = Math.Clamp(lhm.VoltVcore / 1.55f * 100f, 0, 100) }
+                : NotAvailable();
+            dict["volt_soc"] = lhm != null && lhm.VoltSoc > 0
+                ? new SensorWebValue { Value = Math.Round(lhm.VoltSoc, 2).ToString("0.00"), Unit = "V", Percent = Math.Clamp(lhm.VoltSoc / 1.35f * 100f, 0, 100) }
+                : NotAvailable();
+            dict["volt_dram"] = lhm != null && lhm.VoltDram > 0
+                ? new SensorWebValue { Value = Math.Round(lhm.VoltDram, 2).ToString("0.00"), Unit = "V", Percent = Math.Clamp(lhm.VoltDram / 1.55f * 100f, 0, 100) }
+                : NotAvailable();
+
+            float sysPower = -1f;
+            if (lhm != null && lhm.PsuPower > 0)
+            {
+                sysPower = lhm.PsuPower;
+            }
+            else if (cpuPower > 0 || (pGpu != null && pGpu.Power > 0))
+            {
+                sysPower = Math.Max(0f, cpuPower) + (pGpu != null && pGpu.Power > 0 ? pGpu.Power : 0f) + (iGpu != null && iGpu.Power > 0 ? iGpu.Power : 0f);
+            }
+
+            dict["sys_power"] = sysPower > 0
+                ? new SensorWebValue { Value = Math.Round(sysPower, 1).ToString(), Unit = "W", Percent = Math.Clamp(sysPower / 650f * 100, 0, 100) }
+                : NotAvailable();
+
+            bool mbTempsHasData = mbTemps.Count > 0;
+            bool mbVoltagesHasData = lhm != null && (lhm.Volt12v > 0 || lhm.Volt5v > 0 || lhm.Volt33v > 0 || lhm.VoltVcore > 0 || lhm.VoltSoc > 0 || lhm.VoltDram > 0);
+            dict["mb_temps_has_data"] = new SensorWebValue { Value = mbTempsHasData ? "1" : "0", Unit = "", Percent = mbTempsHasData ? 100 : 0 };
+            dict["mb_voltages_has_data"] = new SensorWebValue { Value = mbVoltagesHasData ? "1" : "0", Unit = "", Percent = mbVoltagesHasData ? 100 : 0 };
+
+            // ==================== 10. HARDWARE NAMES ====================
             dict["hw_cpu_name"] = new SensorWebValue { Value = _cpuName, Unit = "", Percent = 100 };
             dict["hw_gpu_name"] = new SensorWebValue { Value = _gpuName, Unit = "", Percent = 100 };
+            dict["hw_igpu_name"] = new SensorWebValue { Value = _igpuName, Unit = "", Percent = 100 };
             dict["hw_ram_name"] = new SensorWebValue { Value = _ramName, Unit = "", Percent = 100 };
             dict["hw_cooler_name"] = new SensorWebValue { Value = _coolerName, Unit = "", Percent = 100 };
             dict["hw_mb_name"] = new SensorWebValue { Value = _mbName, Unit = "", Percent = 100 };
@@ -673,12 +1023,246 @@ public class LiveHardwareMonitor : IDisposable
             dict["hw_eth_name"] = new SensorWebValue { Value = _ethName, Unit = "", Percent = 100 };
             dict["hw_wifi_name"] = new SensorWebValue { Value = _wifiName, Unit = "", Percent = 100 };
 
+            // ==================== 11. ROLLING HISTORY FOR SPARKLINES ====================
+            if (cpuTemp >= 0) RecordHistoryPoint("cpu_temp", Math.Clamp(cpuTemp, 0, 100));
+            RecordHistoryPoint("cpu_usage", safeCpuUsage);
+            if (pGpu != null && pGpu.Temp >= 0) RecordHistoryPoint("gpu_temp", Math.Clamp(pGpu.Temp, 0, 100));
+            if (pGpu != null && pGpu.Usage >= 0) RecordHistoryPoint("gpu_usage", pGpu.Usage);
+            if (iGpu != null && iGpu.Usage >= 0) RecordHistoryPoint("igpu_usage", iGpu.Usage);
+            if (ramLoad >= 0) RecordHistoryPoint("ram_usage", Math.Clamp(ramLoad, 0f, 100f));
+            RecordHistoryPoint("eth_down", netInfo.EthDownMb);
+            RecordHistoryPoint("eth_up", netInfo.EthUpMb);
+            RecordHistoryPoint("wifi_down", netInfo.WifiDownMb);
+            RecordHistoryPoint("wifi_up", netInfo.WifiUpMb);
+
             TelemetryUpdated?.Invoke(dict);
         }
         catch (Exception ex)
         {
             LogAction?.Invoke($"CollectAndBroadcast EXCEPTION: {ex}");
         }
+        finally
+        {
+            Interlocked.Exchange(ref _isCollecting, 0);
+        }
+    }
+
+    private static string FormatDiskDisplayName(string? lhmName, string? hardwareModel, string? driveRoot)
+    {
+        string raw = !string.IsNullOrWhiteSpace(lhmName) ? lhmName : (hardwareModel ?? string.Empty);
+        string clean = string.Join(" ", raw.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (string.IsNullOrWhiteSpace(clean))
+            return string.Empty;
+
+        if (!string.IsNullOrWhiteSpace(driveRoot))
+            return $"{clean} ({driveRoot.TrimEnd('\\')})";
+
+        return clean;
+    }
+
+    private static void PopulateGpuEntries(Dictionary<string, SensorWebValue> dict, string prefix, GpuReading? gpu)
+    {
+        if (gpu == null)
+        {
+            dict[$"{prefix}_temp"] = NotAvailable();
+            dict[$"{prefix}_usage"] = NotAvailable();
+            dict[$"{prefix}_clock"] = NotAvailable();
+            dict[$"{prefix}_vram_used"] = NotAvailable();
+            dict[$"{prefix}_hotspot"] = NotAvailable();
+            dict[$"{prefix}_power"] = NotAvailable();
+            dict[$"{prefix}_mem_clock"] = NotAvailable();
+            return;
+        }
+
+        dict[$"{prefix}_temp"] = gpu.Temp >= 0
+            ? new SensorWebValue { Value = Math.Round(gpu.Temp).ToString(), Unit = "°C", Percent = Math.Clamp(gpu.Temp, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_usage"] = gpu.Usage >= 0
+            ? new SensorWebValue { Value = Math.Round(gpu.Usage).ToString(), Unit = "%", Percent = gpu.Usage }
+            : NotAvailable();
+
+        dict[$"{prefix}_clock"] = gpu.Clock > 0
+            ? new SensorWebValue { Value = Math.Round(gpu.Clock).ToString(), Unit = "MHz", Percent = Math.Clamp(gpu.Clock / 3100f * 100, 0, 100) }
+            : NotAvailable();
+
+        if (gpu.VramUsed >= 0 && gpu.VramTotal > 0)
+        {
+            dict[$"{prefix}_vram_used"] = new SensorWebValue
+            {
+                Value = $"{Math.Round(gpu.VramUsed, 1)} / {Math.Round(gpu.VramTotal)}",
+                Unit = "GB",
+                Percent = Math.Clamp(gpu.VramUsed / gpu.VramTotal * 100, 0, 100)
+            };
+        }
+        else if (gpu.VramUsed >= 0)
+        {
+            dict[$"{prefix}_vram_used"] = new SensorWebValue
+            {
+                Value = Math.Round(gpu.VramUsed, 1).ToString(),
+                Unit = "GB",
+                Percent = 0
+            };
+        }
+        else
+        {
+            dict[$"{prefix}_vram_used"] = NotAvailable();
+        }
+
+        dict[$"{prefix}_hotspot"] = gpu.Hotspot >= 0
+            ? new SensorWebValue { Value = Math.Round(gpu.Hotspot).ToString(), Unit = "°C", Percent = Math.Clamp(gpu.Hotspot, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_power"] = gpu.Power > 0
+            ? new SensorWebValue { Value = Math.Round(gpu.Power, 1).ToString(), Unit = "W", Percent = Math.Clamp(gpu.Power / 360f * 100, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_mem_clock"] = gpu.MemClock > 0
+            ? new SensorWebValue { Value = Math.Round(gpu.MemClock).ToString(), Unit = "MHz", Percent = Math.Clamp(gpu.MemClock / 16000f * 100, 0, 100) }
+            : NotAvailable();
+    }
+
+    private static void PopulateStorageEntries(
+        Dictionary<string, SensorWebValue> dict,
+        string prefix,
+        StorageReading? st,
+        (string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)? drv,
+        float? readMb,
+        float? writeMb)
+    {
+        dict[$"{prefix}_temp"] = st != null && st.Temp > 0
+            ? new SensorWebValue { Value = Math.Round(st.Temp).ToString(), Unit = "°C", Percent = Math.Clamp(st.Temp, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_usage"] = drv.HasValue
+            ? new SensorWebValue { Value = Math.Round(drv.Value.UsagePct).ToString(), Unit = "%", Percent = Math.Clamp(drv.Value.UsagePct, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_read"] = readMb.HasValue
+            ? new SensorWebValue { Value = Math.Round(readMb.Value, 1).ToString(), Unit = "MB/s", Percent = Math.Clamp(readMb.Value / 7000f * 100, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_write"] = writeMb.HasValue
+            ? new SensorWebValue { Value = Math.Round(writeMb.Value, 1).ToString(), Unit = "MB/s", Percent = Math.Clamp(writeMb.Value / 6000f * 100, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_health"] = st != null && st.Health >= 0
+            ? new SensorWebValue { Value = Math.Round(st.Health).ToString(), Unit = "%", Percent = Math.Clamp(st.Health, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_free"] = drv.HasValue
+            ? new SensorWebValue
+            {
+                Value = $"{Math.Round(drv.Value.FreeGb)} / {Math.Round(drv.Value.TotalGb)}",
+                Unit = "GB",
+                Percent = Math.Clamp(drv.Value.FreeGb / Math.Max(1f, drv.Value.TotalGb) * 100, 0, 100)
+            }
+            : NotAvailable();
+    }
+
+    private static int DiscoverCpuL3CacheMb()
+    {
+        uint len = 0;
+        GetLogicalProcessorInformationEx(RelationCache, IntPtr.Zero, ref len);
+        if (len == 0 || Marshal.GetLastWin32Error() != ERROR_INSUFFICIENT_BUFFER)
+            return 0;
+
+        IntPtr buffer = Marshal.AllocHGlobal((int)len);
+        try
+        {
+            if (!GetLogicalProcessorInformationEx(RelationCache, buffer, ref len))
+                return 0;
+
+            var seenMasks = new HashSet<(ushort Group, ulong Mask)>();
+            long totalBytes = 0;
+            int offset = 0;
+
+            while (offset + 48 <= len)
+            {
+                IntPtr ptr = IntPtr.Add(buffer, offset);
+                int relationship = Marshal.ReadInt32(ptr, 0);
+                int size = Marshal.ReadInt32(ptr, 4);
+                if (size <= 0) break;
+
+                if (relationship == RelationCache)
+                {
+                    byte level = Marshal.ReadByte(ptr, 8);
+                    uint cacheSize = (uint)Marshal.ReadInt32(ptr, 12);
+                    int cacheType = Marshal.ReadInt32(ptr, 16);
+
+                    // GroupMask (GROUP_AFFINITY) sits at offset 40 on x64 (UIntPtr Mask + ushort Group)
+                    ulong mask = IntPtr.Size == 8 ? (ulong)Marshal.ReadInt64(ptr, 40) : (uint)Marshal.ReadInt32(ptr, 40);
+                    ushort group = (ushort)Marshal.ReadInt16(ptr, 40 + IntPtr.Size);
+
+                    if (level == 3 && (cacheType == 0 || cacheType == 2) && cacheSize > 0)
+                    {
+                        if (seenMasks.Add((group, mask)))
+                        {
+                            totalBytes += cacheSize;
+                        }
+                    }
+                }
+
+                offset += size;
+            }
+
+            return totalBytes > 0 ? (int)Math.Round(totalBytes / (1024.0 * 1024.0)) : 0;
+        }
+        catch
+        {
+            return 0;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    private static int GetWifiSignalQuality()
+    {
+        IntPtr clientHandle = IntPtr.Zero;
+        IntPtr ifListPtr = IntPtr.Zero;
+        try
+        {
+            if (WlanOpenHandle(2, IntPtr.Zero, out _, out clientHandle) != 0 || clientHandle == IntPtr.Zero)
+                return -1;
+
+            if (WlanEnumInterfaces(clientHandle, IntPtr.Zero, out ifListPtr) != 0 || ifListPtr == IntPtr.Zero)
+                return -1;
+
+            int count = Marshal.ReadInt32(ifListPtr, 0);
+            int entryOffset = 8; // dwNumberOfItems (4) + dwIndex (4)
+            int entrySize = Marshal.SizeOf<WLAN_INTERFACE_INFO>();
+
+            for (int i = 0; i < count; i++)
+            {
+                var info = Marshal.PtrToStructure<WLAN_INTERFACE_INFO>(IntPtr.Add(ifListPtr, entryOffset + i * entrySize));
+                if (info.isState != 1) // wlan_interface_state_connected = 1
+                    continue;
+
+                Guid guid = info.InterfaceGuid;
+                if (WlanQueryInterface(clientHandle, ref guid, WlanIntfOpcodeCurrentConnection, IntPtr.Zero, out _, out IntPtr dataPtr, IntPtr.Zero) == 0 && dataPtr != IntPtr.Zero)
+                {
+                    try
+                    {
+                        var conn = Marshal.PtrToStructure<WLAN_CONNECTION_ATTRIBUTES>(dataPtr);
+                        return (int)Math.Clamp(conn.wlanAssociationAttributes.wlanSignalQuality, 0u, 100u);
+                    }
+                    finally
+                    {
+                        WlanFreeMemory(dataPtr);
+                    }
+                }
+            }
+        }
+        catch { }
+        finally
+        {
+            if (ifListPtr != IntPtr.Zero) WlanFreeMemory(ifListPtr);
+            if (clientHandle != IntPtr.Zero) WlanCloseHandle(clientHandle, IntPtr.Zero);
+        }
+
+        return -1;
     }
 
     private static bool IsGenericOemString(string? val)
@@ -790,7 +1374,6 @@ public class LiveHardwareMonitor : IDisposable
                     }
                 }
 
-                // Type 17: Memory Device
                 if (type == 17 && len >= 27)
                 {
                     ushort size = BitConverter.ToUInt16(raw, pos + 12);
@@ -822,12 +1405,10 @@ public class LiveHardwareMonitor : IDisposable
                         }
                     }
                 }
-                // Type 3: System Enclosure / Chassis
                 else if (type == 3 && len >= 9 && _coolerName == "Fan Grubu")
                 {
                     byte verIdx = raw[pos + 6];
                     string ver = (verIdx > 0 && verIdx <= strings.Count) ? strings[verIdx - 1] : "";
-                    // Only use chassis version/model if it is a descriptive model name, not a generic version number like "1.0" or "2.0"
                     if (!IsGenericOemString(ver) && ver.Length > 4 && !double.TryParse(ver, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out _))
                     {
                         _coolerName = ver;
@@ -914,13 +1495,13 @@ public class LiveHardwareMonitor : IDisposable
             {
                 float util = _cpuUtilityCounter.NextValue();
                 if (util > 0.1f)
-                    return Math.Clamp((float)Math.Round(util), 1, 100);
+                    return Math.Clamp((float)Math.Round(util), 0, 100);
             }
         }
         catch { }
 
         if (!GetSystemTimes(out var idle, out var kernel, out var user))
-            return 5f;
+            return 0f;
 
         ulong curIdle = idle.ToUInt64();
         ulong curKernel = kernel.ToUInt64();
@@ -932,7 +1513,7 @@ public class LiveHardwareMonitor : IDisposable
             _prevKernel = curKernel;
             _prevUser = curUser;
             _hasCpuSample = true;
-            return 5f;
+            return 0f;
         }
 
         ulong diffIdle = curIdle - _prevIdle;
@@ -944,10 +1525,10 @@ public class LiveHardwareMonitor : IDisposable
         _prevUser = curUser;
 
         ulong totalSys = diffKernel + diffUser;
-        if (totalSys == 0) return 5f;
+        if (totalSys == 0) return 0f;
 
         float usage = (float)(totalSys - diffIdle) / totalSys * 100f;
-        return Math.Clamp((float)Math.Round(usage), 1, 100);
+        return Math.Clamp((float)Math.Round(usage), 0, 100);
     }
 
     private struct NetworkTelemetryResult
@@ -964,6 +1545,7 @@ public class LiveHardwareMonitor : IDisposable
         public float WifiUpMb;
         public float WifiPps;
         public bool WifiConnected;
+        public int WifiSignalQuality;
         public string WifiIp;
         public string WifiSpeed;
     }
@@ -975,7 +1557,8 @@ public class LiveHardwareMonitor : IDisposable
             EthIp = "Bağlı Değil",
             EthSpeed = "Bağlı Değil",
             WifiIp = "Bağlı Değil",
-            WifiSpeed = "Bağlı Değil"
+            WifiSpeed = "Bağlı Değil",
+            WifiSignalQuality = -1
         };
 
         long ethRecv = 0, ethSent = 0, ethPkts = 0, ethErrors = 0;
@@ -1036,25 +1619,36 @@ public class LiveHardwareMonitor : IDisposable
         }
         catch { }
 
+        if (res.WifiConnected)
+        {
+            res.WifiSignalQuality = GetWifiSignalQuality();
+        }
+
         DateTime now = DateTime.UtcNow;
         double seconds = (now - _prevNetTime).TotalSeconds;
         _prevNetTime = now;
 
-        // Refresh ping asynchronously every 5 seconds
         if ((now - _lastPingTime).TotalSeconds >= 5 && (res.EthConnected || res.WifiConnected))
         {
-            _lastPingTime = now;
-            _ = Task.Run(() =>
+            if (Interlocked.CompareExchange(ref _isPingInFlight, 1, 0) == 0)
             {
-                try
+                _lastPingTime = now;
+                _ = Task.Run(() =>
                 {
-                    using var ping = new Ping();
-                    var reply = ping.Send("1.1.1.1", 1000);
-                    if (reply.Status == IPStatus.Success && reply.RoundtripTime > 0)
-                        _lastPingMs = reply.RoundtripTime;
-                }
-                catch { }
-            });
+                    try
+                    {
+                        using var ping = new Ping();
+                        var reply = ping.Send("1.1.1.1", PingTimeoutMs);
+                        if (reply.Status == IPStatus.Success && reply.RoundtripTime > 0)
+                            _lastPingMs = reply.RoundtripTime;
+                    }
+                    catch { }
+                    finally
+                    {
+                        Interlocked.Exchange(ref _isPingInFlight, 0);
+                    }
+                });
+            }
         }
 
         if (!_hasNetSample || seconds <= 0.2)
@@ -1107,48 +1701,294 @@ public class LiveHardwareMonitor : IDisposable
         return "";
     }
 
-    private (float cTotal, float cFree, float cUsage, float dTotal, float dFree, float dUsage) GetRealDrives()
+    private void InitializePerDriveIoCounters()
     {
-        float cTotal = 1000f, cFree = 400f, cUsage = 60f;
-        float dTotal = 2000f, dFree = 800f, dUsage = 60f;
-
         try
         {
-            var drives = DriveInfo.GetDrives();
-            foreach (var d in drives)
+            var cat = new PerformanceCounterCategory("PhysicalDisk");
+            var instances = cat.GetInstanceNames();
+            foreach (var inst in instances)
             {
-                if (!d.IsReady || d.DriveType != DriveType.Fixed) continue;
-                string root = d.RootDirectory.FullName.ToUpperInvariant();
-                float total = (float)Math.Round(d.TotalSize / (1024.0 * 1024 * 1024));
-                float free = (float)Math.Round(d.AvailableFreeSpace / (1024.0 * 1024 * 1024));
-                float usage = (float)Math.Round(((d.TotalSize - d.AvailableFreeSpace) / (double)d.TotalSize) * 100);
-
-                if (root.StartsWith("C"))
+                if (inst.Equals("_Total", StringComparison.OrdinalIgnoreCase)) continue;
+                var parts = inst.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                foreach (var p in parts)
                 {
-                    cTotal = total; cFree = free; cUsage = usage;
-                }
-                else if (root.StartsWith("D"))
-                {
-                    dTotal = total; dFree = free; dUsage = usage;
+                    if (p.Length == 2 && char.IsLetter(p[0]) && p[1] == ':')
+                    {
+                        string key = p.ToUpperInvariant();
+                        if (!_perDriveIoCounters.ContainsKey(key))
+                        {
+                            try
+                            {
+                                var r = new PerformanceCounter("PhysicalDisk", "Disk Read Bytes/sec", inst, true);
+                                var w = new PerformanceCounter("PhysicalDisk", "Disk Write Bytes/sec", inst, true);
+                                _ = r.NextValue();
+                                _ = w.NextValue();
+                                _perDriveIoCounters[key] = (r, w);
+                            }
+                            catch { }
+                        }
+                    }
                 }
             }
         }
         catch { }
+    }
 
-        return (cTotal, cFree, cUsage, dTotal, dFree, dUsage);
+    private (float? ReadMb, float? WriteMb) ReadPerDriveThroughputMb(string driveRoot)
+    {
+        try
+        {
+            string key = driveRoot.TrimEnd('\\').ToUpperInvariant();
+            if (_perDriveIoCounters.TryGetValue(key, out var pair))
+            {
+                float r = (float)Math.Round(pair.Read.NextValue() / (1024.0 * 1024.0), 1);
+                float w = (float)Math.Round(pair.Write.NextValue() / (1024.0 * 1024.0), 1);
+                return (r, w);
+            }
+        }
+        catch { }
+
+        return (null, null);
+    }
+
+    private static string ReadAsciiZ(byte[] buf, int offset, uint validBytes)
+    {
+        if (offset <= 0 || offset >= validBytes || offset >= buf.Length)
+            return string.Empty;
+
+        int end = offset;
+        int limit = (int)Math.Min(validBytes, (uint)buf.Length);
+        while (end < limit && buf[end] != 0) end++;
+        if (end <= offset) return string.Empty;
+        return System.Text.Encoding.ASCII.GetString(buf, offset, end - offset).Trim();
+    }
+
+    private static string QueryDeviceModelFromHandle(IntPtr hDevice)
+    {
+        try
+        {
+            var query = new byte[12]; // PropertyId=0, QueryType=0
+            var outBuf = new byte[1024];
+            if (DeviceIoControl(hDevice, IOCTL_STORAGE_QUERY_PROPERTY, query, (uint)query.Length, outBuf, (uint)outBuf.Length, out uint bytesReturned, IntPtr.Zero) &&
+                bytesReturned >= 40)
+            {
+                int vendorOff = BitConverter.ToInt32(outBuf, 12);
+                int productOff = BitConverter.ToInt32(outBuf, 16);
+                string vendor = ReadAsciiZ(outBuf, vendorOff, bytesReturned);
+                string product = ReadAsciiZ(outBuf, productOff, bytesReturned);
+
+                if (!string.IsNullOrWhiteSpace(vendor) && !string.IsNullOrWhiteSpace(product))
+                {
+                    return product.StartsWith(vendor, StringComparison.OrdinalIgnoreCase)
+                        ? product
+                        : $"{vendor} {product}".Trim();
+                }
+
+                return !string.IsNullOrWhiteSpace(product) ? product : vendor;
+            }
+        }
+        catch { }
+
+        return string.Empty;
+    }
+
+    private static (int DeviceNumber, string ModelName) GetDrivePhysicalInfo(string driveRoot)
+    {
+        int devNum = -1;
+        string model = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(driveRoot))
+            return (devNum, model);
+
+        char letter = char.ToUpperInvariant(driveRoot[0]);
+        string volPath = $"\\\\.\\{letter}:";
+
+        IntPtr hVol = CreateFileW(volPath, 0, FILE_SHARE_READ_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (hVol != INVALID_HANDLE_VALUE && hVol != IntPtr.Zero)
+        {
+            try
+            {
+                var devBuf = new byte[12];
+                if (DeviceIoControl(hVol, IOCTL_STORAGE_GET_DEVICE_NUMBER, null, 0, devBuf, (uint)devBuf.Length, out uint devRet, IntPtr.Zero) &&
+                    devRet >= 8)
+                {
+                    devNum = BitConverter.ToInt32(devBuf, 4);
+                }
+
+                model = QueryDeviceModelFromHandle(hVol);
+            }
+            finally
+            {
+                CloseHandle(hVol);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(model) && devNum >= 0)
+        {
+            string physPath = $"\\\\.\\PhysicalDrive{devNum}";
+            IntPtr hPhys = CreateFileW(physPath, 0, FILE_SHARE_READ_WRITE, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+            if (hPhys != INVALID_HANDLE_VALUE && hPhys != IntPtr.Zero)
+            {
+                try
+                {
+                    model = QueryDeviceModelFromHandle(hPhys);
+                }
+                finally
+                {
+                    CloseHandle(hPhys);
+                }
+            }
+        }
+
+        return (devNum, model);
+    }
+
+    private static string NormalizeHardwareToken(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return string.Empty;
+        Span<char> buf = stackalloc char[s.Length];
+        int n = 0;
+        foreach (char c in s)
+        {
+            if (char.IsLetterOrDigit(c))
+                buf[n++] = char.ToUpperInvariant(c);
+        }
+        return new string(buf[..n]);
+    }
+
+    private static StorageReading? MatchStorageReading(
+        (string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)? drv,
+        List<StorageReading> lhmStorages,
+        HashSet<StorageReading> used)
+    {
+        if (lhmStorages.Count == 0)
+            return null;
+
+        if (drv.HasValue && !string.IsNullOrWhiteSpace(drv.Value.ModelName))
+        {
+            string normDrv = NormalizeHardwareToken(drv.Value.ModelName);
+            StorageReading? best = null;
+            int bestScore = 0;
+
+            var drvWords = drv.Value.ModelName
+                .Split(new[] { ' ', '-', '_', '/', '(', ')' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(w => w.Length >= 3)
+                .ToArray();
+
+            foreach (var st in lhmStorages)
+            {
+                if (used.Contains(st) || string.IsNullOrWhiteSpace(st.Name))
+                    continue;
+
+                string normSt = NormalizeHardwareToken(st.Name);
+                int score = 0;
+                if (normSt == normDrv)
+                    score = 1000;
+                else if (normSt.Contains(normDrv, StringComparison.Ordinal) || normDrv.Contains(normSt, StringComparison.Ordinal))
+                    score = 500;
+                else
+                {
+                    foreach (var w in drvWords)
+                    {
+                        if (st.Name.Contains(w, StringComparison.OrdinalIgnoreCase))
+                            score += w.Length * 10;
+                    }
+                }
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = st;
+                }
+            }
+
+            if (best != null && bestScore > 0)
+            {
+                used.Add(best);
+                return best;
+            }
+        }
+
+        foreach (var st in lhmStorages)
+        {
+            if (used.Add(st))
+                return st;
+        }
+
+        return null;
+    }
+
+    private static List<(string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)> GetRealDrives()
+    {
+        var all = new List<(string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)>();
+        try
+        {
+            foreach (var d in DriveInfo.GetDrives())
+            {
+                if (!d.IsReady || d.DriveType != DriveType.Fixed || d.TotalSize <= 0) continue;
+                string root = d.RootDirectory.FullName.ToUpperInvariant();
+                float total = (float)Math.Round(d.TotalSize / (1024.0 * 1024 * 1024));
+                float free = (float)Math.Round(d.AvailableFreeSpace / (1024.0 * 1024 * 1024));
+                float usage = (float)Math.Round(((d.TotalSize - d.AvailableFreeSpace) / (double)d.TotalSize) * 100);
+                var (devNum, model) = GetDrivePhysicalInfo(root);
+                all.Add((root, total, free, usage, devNum, model));
+            }
+        }
+        catch { }
+
+        if (all.Count <= 1)
+            return all;
+
+        var ordered = all
+            .OrderByDescending(x => x.Root.StartsWith("C", StringComparison.OrdinalIgnoreCase))
+            .ThenBy(x => x.Root, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var first = ordered[0];
+        var result = new List<(string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)> { first };
+
+        var secondDistinct = ordered
+            .Skip(1)
+            .Where(x => first.DeviceNumber < 0 || x.DeviceNumber < 0 || x.DeviceNumber != first.DeviceNumber)
+            .OrderByDescending(x => x.Root.StartsWith("D", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(x => x.TotalGb)
+            .FirstOrDefault();
+
+        if (!string.IsNullOrEmpty(secondDistinct.Root))
+        {
+            result.Add(secondDistinct);
+        }
+        else if (ordered.Count > 1)
+        {
+            result.Add(ordered[1]);
+        }
+
+        return result;
     }
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _timer.Stop();
         _timer.Dispose();
         try { _cpuPerfCounter?.Dispose(); } catch { }
         try { _cpuUtilityCounter?.Dispose(); } catch { }
         try { _diskReadCounter?.Dispose(); } catch { }
         try { _diskWriteCounter?.Dispose(); } catch { }
+        foreach (var pair in _perDriveIoCounters.Values)
+        {
+            try { pair.Read.Dispose(); } catch { }
+            try { pair.Write.Dispose(); } catch { }
+        }
+        _perDriveIoCounters.Clear();
         try
         {
-            _computer.Close();
+            lock (_lhmLock)
+            {
+                _computer.Close();
+            }
         }
         catch { }
     }

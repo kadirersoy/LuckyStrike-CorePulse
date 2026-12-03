@@ -29,6 +29,7 @@ public class ConfigService
                 if (settings != null)
                 {
                     settings.AutoStandbyFreeThresholdPercent = Math.Clamp(settings.AutoStandbyFreeThresholdPercent, 1, 50);
+                    settings.Language = string.Equals(settings.Language, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "tr";
                     return settings;
                 }
             }

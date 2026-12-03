@@ -15,9 +15,9 @@
 ---
 
 > [!NOTE]
-> ### 🌐 Dil Desteği Bildirimi / Language Support Notice
-> 🇹🇷 **Uygulama Arayüzü:** CorePulse arayüzü şu anda Türkçe olarak sunulmaktadır. **İngilizce dil desteği çok yakında sonraki güncellemelerde eklenecektir.**  
-> 🇬🇧 **Application Interface:** The CorePulse user interface is currently available in Turkish. **Full English language support will be added very soon in an upcoming release!**
+> ### 🌐 Tam Türkçe / İngilizce Dil Desteği / Full TR / EN Localization
+> 🇹🇷 **Uygulama Arayüzü:** CorePulse hem **Türkçe** hem **İngilizce** arayüzü destekler; sağ üstteki `🌐 TR / EN` düğmesiyle tek tıkla geçiş yapılabilir.  
+> 🇬🇧 **Application Interface:** CorePulse supports both **Turkish** and **English** interfaces; switch seamlessly anytime from the `🌐 TR / EN` button in the top bar.
 
 ---
 
@@ -70,8 +70,8 @@ You can download the latest release from the official **[GitHub Releases](https:
 
 | Paket / Package | Dosya / File | Açıklama / Description |
 | :--- | :--- | :--- |
-| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v1.2.4_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
-| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v1.2.4_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
+| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v1.3.0_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
+| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v1.3.0_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
 
 > [!TIP]
 > 🇹🇷 **Yönetici Yetkisi:** Anakart üzerindeki fan devirleri (RPM), pompa hızı ve VRM/Hotspot sıcaklıkları gibi donanım düzeyindeki (Ring 0) sensörlerin okunabilmesi için uygulamanın **Yönetici Olarak Çalıştır** (Run as Administrator) yetkisiyle açılması önerilir.  
@@ -96,7 +96,8 @@ You can download the latest release from the official **[GitHub Releases](https:
   * Simge durumuna küçültüldüğünde Windows görev çubuğuna iner; kapatıldığında sistem tepsisinde (tray) sessizce çalışmaya devam eder.
   * **Tekil Çalışma (Single-Instance):** Uygulama zaten arka planda çalışırken kısayola tekrar tıklandığında ikinci kopya açılmaz; mevcut çalışan pencere öne getirilir.
   * **Windows ile Başlat (Varsayılan Açık):** Sistem tepsisi menüsünden açılıp kapatılabilen Görev Zamanlayıcı tabanlı UAC'siz başlangıç desteği.
-  * Tepsi simgesine sağ tıklayarak tek tıkla **Standby Bellek Temizleme** (yalnızca önbelleğe alınmış Standby RAM — aktif uygulamalara ve pagefile'a dokunmaz) yapılabilir.
+  * **Arka Plan Veri Toplama & Akıllı Uyku:** Varsayılan olarak pencere gizliyken sensör okuması durur; tepsi menüsünden `📡 Arka Planda Veri Topla` açılırsa grafik geçmişi arka planda birikir.
+  * **GitHub Güncelleme Merkezi:** Alt çubuktaki sürüm rozeti (yeşil: güncel, kırmızı: yeni sürüm) tıklanarak tek tıkla MSI otomatik güncelleme veya Portable ZIP indirme başlatılabilir.
   * **Otomatik Standby RAM Temizliği:** Sistem tepsisi menüsünden tek tıkla açılıp kapatılabilen (varsayılan kapalı), boş (Free) RAM toplam belleğin belirlenen yüzdesinin (varsayılan `%5`, manuel olarak `%1–%50` arası özelleştirilebilir ve kalıcı kaydedilir) altına düştüğünde sessizce devreye giren akıllı temizleyici.
 * **Duyarlı (Responsive) Modern Tasarım:**
   * Geniş ekranda çok sütunlu zengin kontrol paneli, dar ekranda kompakt HUD.
@@ -117,7 +118,8 @@ You can download the latest release from the official **[GitHub Releases](https:
   * Minimizes to taskbar; closes to the system tray for silent, uninterrupted monitoring.
   * **Single-Instance Protection:** Clicking the shortcut while running in the tray activates and focuses the existing window without spawning duplicates.
   * **Start with Windows (On by Default):** One-click toggle in the tray menu using native Task Scheduler COM integration for UAC-free startup directly to the tray.
-  * One-click **Standby Memory Cleaner** right from the tray context menu (flushes standby cache only without touching active apps or pagefile).
+  * **Background Collector & Smart Sleep:** Pauses sensor polling while hidden in tray by default; toggle `📡 Background Telemetry` in tray menu to record sparkline history continuously.
+  * **Built-in GitHub Updater:** Color-coded footer version badge (green: up to date, red: update available) opens the one-click MSI / Portable updater UI.
   * **Automatic Standby RAM Cleaner:** Toggleable on/off right from the tray menu (disabled by default); silently purges Standby RAM whenever true Free RAM drops below a configurable percentage of total RAM (default `5%`, customizable `1%–50%` and persisted across restarts).
 * **Responsive Modern UI:**
   * Multi-column widescreen dashboard dynamically adapts to compact vertical HUD on resize.

@@ -1,60 +1,62 @@
-# ⚡ CorePulse v1.2.4 - System Tray, Auto-Start, Single-Instance, Smart Upgrade & Live Status Footer / Sistem Tepsisi, Başlangıç, Tekil Çalışma, Akıllı Güncelleme & Canlı Durum Çubuğu
+# ⚡ CorePulse v1.3.0 - Real Telemetry, iGPU, Auto-Updater, Sparklines & TR/EN / Gerçek Telemetri, iGPU, Oto-Güncelleyici, Grafikler & TR/EN
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.2.4 Sürüm Notları:**  
-Bu güncelleme; kurulum sonrası otomatik sistem tepsisi başlatma, Windows açılışında UAC sormadan otomatik başlatma (varsayılan açık), tekil çalışma (single-instance) koruması, güncellemede açık uygulamayı otomatik kapatma, akıllı kısayol/simge yenileme ve gerçek zamanlı durum izleyen alt durum çubuğunu getirir.
+**CorePulse v1.3.0 Sürüm Notları:**  
+Bu kapsamlı minor sürüm; gerçek çekirdek sensör okumalarını, harici/dahili GPU ayrımını, kalıcı ayar depolamasını, parametrik arka plan veri toplamayı, yerleşik GitHub güncelleyiciyi, canlı sparkline grafiklerini ve tam **Türkçe / İngilizce** dil desteğini getirir.
 
 #### ✨ Yeni Özellikler & İyileştirmeler:
-* **Gerçek Zamanlı Canlı Alt Durum Çubuğu (`Status Footer`):**
-  * Sol alt bölüm, statik etiket yerine gerçek bir canlı sağlık göstergesine dönüştürüldü: aktif donanım sensör sayısı, telemetri heartbeat kesinti algılayıcı (>4 sn), CPU/GPU sıcaklık durum eşikleri (*Canlı* / *Yük Altında* / *Yüksek Sıcaklık*) ve açıksa canlı *Oto RAM <%X* rozeti.
-  * Sağ alt bölümde derleme sürümü doğrudan **`v1.2.4 • Powered by LuckyStrike`** biçiminde dinamik olarak gösterilir.
-* **Akıllı Kısayol & Simge Senkronizasyonu (`ShortcutSyncService`):**
-  * Her MSI kurulum ve sürüm yükseltmesi sonrasında masaüstünde (alt klasörler dahil), Başlat Menüsü'nde ve görev çubuğu sabitlerinde bulunan mevcut CorePulse kısayolları **bulundukları yerde** güncellenir; simgeleri doğrudan `CorePulse.exe` gömülü ikonuna bağlanarak güncelleme sonrası simge bozulması tamamen önlenir.
-  * Masaüstünde (veya alt klasörlerinde) hiç CorePulse kısayolu yoksa masaüstüne otomatik olarak yeni `CorePulse.lnk` kısayolu oluşturulur ve simge önbelleği anında yenilenir (`SHChangeNotify`).
-* **Sorunsuz MSI Yükseltme (Açık Uygulamayı Otomatik Kapatma):**
-  * MSI kurulum/yükseltme sırasında dosya kopyalama ve eski sürümü kaldırma adımlarından önce çalışan `CorePulse.exe` otomatik olarak kapatılır (`Wix4CloseApplications` + `TerminateProcess="0"` ve `Schedule="afterInstallExecute"`).
-  * Uygulama tarafında `ChangeWindowMessageFilterEx` ile `WM_QUERYENDSESSION` ve `WM_ENDSESSION` desteği eklenerek Windows Restart Manager ve kurulum sihirbazı tarafından manuel müdahale gerekmeden temizce kapanması sağlandı.
-* **Kurulum Sonrası Otomatik Sistem Tepsisi Başlatma (`--tray`):**
-  * MSI kurulumu veya yükseltmesi tamamlandığında CorePulse otomatik olarak doğrudan saatin yanındaki sistem tepsisinde (tray) sessizce başlar.
-  * `TaskbarCreated` mesaj desteği sayesinde Explorer yeniden başlasa veya hızlı Windows açılışında gecikse bile tepsi simgesi otomatik geri yüklenir.
-* **Windows ile Otomatik Başlatma (Varsayılan Açık):**
-  * Sistem tepsisi sağ tık menüsüne tek tıkla açılıp kapatılabilen **`🚀 Windows ile Başlat: Açık / Kapalı`** seçeneği eklendi (**varsayılan olarak Açık**).
-  * Windows Görev Zamanlayıcı COM API'si (`Schedule.Service`) üzerinden `CorePulse_AutoStart` görevi oluşturularak Windows açılışında UAC penceresi çıkarmadan yönetici yetkisiyle doğrudan sistem tepsisinde başlatılır.
-  * Ayar `%LocalAppData%\CorePulse\config.json` dosyasında kalıcı olarak saklanır.
-* **Tekil Çalışma (Single-Instance) Koruması:**
-  * Uygulama zaten açıkken veya saatin yanında arka planda çalışırken masaüstü / başlat menüsü kısayoluna tekrar tıklandığında ikinci bir pencere ve çift tepsi simgesi oluşturulmaz; mevcut çalışan CorePulse penceresi anında öne getirilir.
+* **Dahili GitHub Güncelleyici & Renkli Sürüm Göstergesi:**
+  * Uygulama açılışında GitHub Releases üzerinden tek seferlik sürüm kontrolü yapılır: alt çubuktaki sürüm numarası güncelse **yeşil**, yeni sürüm çıkmışsa **kırmızı** görünür.
+  * Sürüm numarasına tıklanarak güncelleme penceresi açılır; **MSI kurulumda** doğrudan güncel `.msi` indirilip kurulum sihirbazı başlatılır, **Portable sürümde** ise kullanıcıya kayıt konumu sorulup güncel Portable ZIP indirilir.
+* **Tam Türkçe / İngilizce Dil Desteği (`🌐 TR / EN`):**
+  * Üst çubuktaki `🌐 TR / EN` düğmesiyle tüm arayüz, sensör etiketleri, kart başlıkları, modallar, alt durum çubuğu ve sistem tepsisi menüsü anında Türkçe veya İngilizce'ye çevrilir ve `config.json` içinde saklanır.
+* **Ayrık Harici GPU & Dahili iGPU Kartı:**
+  * Sistemde hem harici ekran kartı hem dahili işlemci grafiği (iGPU) varsa artık birbirinin üzerine yazılmaz; iGPU için otomatik açılan ayrı **`🧩 Dahili GPU (iGPU)`** kartı sunulur.
+* **Gerçek Sensör Okumaları (Sıfır Sahte Fallback), MSI PawnIO & Timeout Koruması:**
+  * Sahte/uydurma fallback değerler tamamen kaldırıldı; okunamayan veya sistemde bulunmayan donanım kartları/metrikleri otomatik gizlenir ya da `—` olarak gösterilir.
+  * **Gömülü PawnIO v2.2.0:** MSI kurulum paketi imzalı PawnIO çekirdek sürücüsünü içerir; sürücü kurulu değilse sessizce yükler, zaten yüklüyse atlar (Portable sürümde uygulama içi tek-tık buton bulunur).
+  * `wlanapi.dll` ile gerçek Wi-Fi sinyal yüzdesi (`%`), `GetLogicalProcessorInformationEx` ile gerçek L3 / 3D V-Cache boyutu (MB), Win32 IOCTL ile `C:` / `D:` birebir fiziksel disk eşleşmesi ve disk bazlı I/O okuma/yazma verileri alınır.
+  * Sensör sorgularına re-entrancy kilidi (`Interlocked`) ve `2500 ms` timeout koruması eklendi.
+* **Responsive 12-Kolon Grid & Alt + Tık Kart Boyutlandırma:**
+  * Pencere daraltma, genişletme ve tam ekran modlarında kartlar `12` kolonluk akışkan grid üzerinde boşluksuz olarak otomatik yeniden hizalanır; `Alt + Tıklama` veya kart altındaki genişlik çubuğu ile anlık boyut değiştirilebilir.
+* **Canlı Sparkline Grafikler & Arka Plan Veri Toplama:**
+  * CPU, GPU, iGPU, RAM, LAN ve Wi-Fi kartlarına 60 noktalı mini canlı trend grafikleri (SVG sparkline) eklendi.
+  * Varsayılan olarak pencere gizliyken sensör okuması uyku moduna geçer (~%0 CPU); sistem tepsisi sağ tık menüsündeki **`📡 Arka Planda Veri Topla`** (varsayılan kapalı) açıldığında arka planda grafik geçmişi toplanmaya devam eder.
+* **Kalıcı WebView2 Profili & Temiz Kod Tabanı:**
+  * WebView2 profili `%TEMP%` yerine `%LocalAppData%\CorePulse\WebView2` dizinine taşındı (mevcut ayarlar ilk açılışta otomatik göçürülür); kullanılmayan eski WPF bileşenleri projeden temizlendi ve Release derlemesinde DevTools kapatıldı.
 
 ---
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.2.4 Release Notes:**  
-This release delivers automatic post-install System Tray startup, UAC-free Windows startup integration (enabled by default), bulletproof single-instance enforcement, automatic closing during MSI upgrades, smart in-place shortcut & icon synchronization, and a genuinely live health-monitoring status footer.
+**CorePulse v1.3.0 Release Notes:**  
+This feature release delivers strictly authentic sensor telemetry, discrete vs. integrated GPU card separation, persistent storage migration, configurable background history collection, a built-in GitHub auto-updater, live card sparklines, and full **Turkish / English** localization.
 
 #### ✨ New Features & Improvements:
-* **Live Health-Monitoring Status Footer:**
-  * Left indicator actively tracks telemetry heartbeat (stall watchdog >4s), active sensor count, live CPU/GPU thermal states (*Canlı* / *Yük Altında* / *Yüksek Sıcaklık*), and active *Auto RAM <%X* badge.
-  * Right side dynamically displays the assembly version right before the brand signature: **`v1.2.4 • Powered by LuckyStrike`**.
-* **Smart Shortcut & Icon Synchronization (`ShortcutSyncService`):**
-  * After every MSI install or upgrade, scans Desktop (including subfolders), Start Menu, and Taskbar pinned shortcuts to update any moved/existing CorePulse shortcut **in place** with a direct `CorePulse.exe,0` icon reference (eliminating broken icons after upgrades).
-  * Automatically creates a fresh `CorePulse.lnk` on the Desktop if no Desktop shortcut exists and notifies Windows Shell (`SHChangeNotify`) to refresh icons immediately.
-* **Seamless MSI Upgrades (Automatic App Shutdown):**
-  * Automatically closes or terminates any running `CorePulse.exe` before updating files and removing previous versions (`Schedule="afterInstallExecute"`, `Wix4CloseApplications`, `ElevatedEndSessionMessage="yes"`, `TerminateProcess="0"`).
-  * Added `ChangeWindowMessageFilterEx` allowlisting for `WM_QUERYENDSESSION` and `WM_ENDSESSION` so CorePulse responds immediately and cleanly to Windows Restart Manager and installer shutdown requests without manual intervention.
-* **Automatic Post-Install System Tray Launch (`--tray`):**
-  * Automatically launches CorePulse quietly into the System Tray right after MSI installation or upgrade completes.
-  * Added `TaskbarCreated` recovery in `NativeTrayIcon` so the tray icon automatically reappears after Explorer restarts or fast boots.
-* **Start with Windows Toggle (Enabled by Default):**
-  * Added a one-click **`🚀 Windows ile Başlat`** toggle in the System Tray context menu (**enabled by default**), persisted in `%LocalAppData%\CorePulse\config.json`.
-  * Uses the native Windows Task Scheduler COM API (`Schedule.Service`) to launch CorePulse elevated with `--tray` at logon without UAC prompts.
-* **Single-Instance Enforcement:**
-  * Clicking the Desktop or Start Menu shortcut while CorePulse is already running (visible, minimized, or hidden in the System Tray) now activates and restores the existing instance instead of spawning duplicate windows and duplicate tray icons.
+* **Built-in GitHub Updater & Color-Coded Version Badge:**
+  * Checks GitHub Releases once on startup: footer version displays in **green** when up to date and **red** when a newer release exists.
+  * Clicking the version opens the Update Center dialog to re-check manually or download updates directly (launches the `.msi` installer when installed via MSI, or prompts for save location for Portable ZIP).
+* **Full Turkish / English UI Localization (`🌐 TR / EN`):**
+  * Switch seamlessly between Turkish and English from the top bar (`🌐 TR / EN`); translates cards, sensor labels, modals, footer status, and the system tray menu while persisting across restarts.
+* **Discrete GPU vs. Dedicated iGPU Card:**
+  * Prevents integrated GPUs from overwriting discrete GPU sensors and automatically reveals a dedicated **`🧩 Integrated GPU (iGPU)`** card when both are present.
+* **Authentic Sensors Only (Zero Fake Fallbacks), Bundled PawnIO & Timeout Guard:**
+  * Removed all hardcoded/fabricated fallbacks (`—` is displayed when a sensor is absent and unavailable hardware cards auto-hide cleanly).
+  * **Bundled Signed PawnIO v2.2.0:** The MSI installer bundles the signed PawnIO driver and installs it silently if missing (skipping cleanly when already present; Portable mode includes a one-click in-app banner).
+  * Queries real Wi-Fi signal strength via `wlanapi.dll`, real CPU L3 / 3D V-Cache size via `GetLogicalProcessorInformationEx`, and exact Win32 IOCTL physical disk matching (`C:` / `D:`) with per-drive I/O throughput; protects LHM polling with re-entrancy locks and a `2500 ms` timeout guard.
+* **Responsive 12-Column Auto-Reflow Grid & `Alt + Click` Sizing:**
+  * Cards automatically reflow across 1–4 columns with zero gap on shrink, expand, and fullscreen resize; supports `Alt + Click` quick card width cycling (`Auto / 2x / 3x`) and customizable drag ordering.
+* **Live SVG Sparklines & Parametric Background Telemetry:**
+  * Added 60-sample mini live trend sparklines to CPU, GPU, iGPU, RAM, LAN, and Wi-Fi cards.
+  * Pauses polling automatically while hidden in the tray to save CPU (~0%); enable **`📡 Background Telemetry`** in the tray menu (disabled by default) to accumulate sparkline history in the background.
+* **Persistent WebView2 Storage & Codebase Cleanup:**
+  * Migrated WebView2 `UserDataFolder` from `%TEMP%` to `%LocalAppData%\CorePulse\WebView2`, removed dead legacy WPF code, and disabled DevTools in Release builds.
 
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.2.4_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.2.4_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.3.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.3.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

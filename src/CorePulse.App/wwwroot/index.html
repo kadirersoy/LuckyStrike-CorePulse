@@ -370,50 +370,34 @@
     ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #334155; }
 
-    /* Fluid Card Layout */
+    /* Fluid Responsive 12-Column Grid Card Layout */
     .dashboard-fluid-container {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      width: 100%;
-    }
-    .dashboard-fluid-container {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 0.875rem;
       width: 100%;
       align-items: stretch;
     }
     .card-item {
-      flex: 1 1 100%;
+      grid-column: span 12 / span 12;
       width: 100%;
-      min-width: 260px;
-      max-width: 100%;
-      min-height: 355px;
+      min-width: 0;
+      max-width: none;
+      min-height: 330px;
       transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
       position: relative;
       box-sizing: border-box;
     }
-    @media (min-width: 680px) {
-      .card-item {
-        flex: 1 1 calc(50% - 0.375rem);
-        max-width: calc(50% - 0.375rem);
-      }
+    .card-item:hover {
+      border-color: rgba(51, 65, 85, 0.95) !important;
     }
-    @media (min-width: 960px) {
-      .card-item {
-        flex: 1 1 calc(33.333% - 0.5rem);
-        max-width: calc(33.333% - 0.5rem);
-      }
+    .card-hidden {
+      display: none !important;
     }
     .w-20 { width: 4.5rem !important; }
     .h-20 { height: 4.5rem !important; }
     .bg-\[\#0d131f\] { background-color: #0d131f !important; }
     .bg-\[\#121826\] { background-color: #0d131f !important; }
-    .card-wide-top {
-      flex: 1.5 1 calc(37.5% - 1rem);
-      min-width: 320px;
-    }
 
     /* Metrik Alanları (Kilitliyken Tamamen Sade, İmleç Normal, Düzenleme Gizli) */
     .metric-slot {
@@ -562,6 +546,7 @@
     }
     .mx-auto { margin-left: auto !important; margin-right: auto !important; }
     .max-w-\[1720px\] { max-width: 1720px !important; }
+    .max-w-\[2400px\] { max-width: 2400px !important; }
     .footer-status-dot {
       width: 6px;
       height: 6px;
@@ -569,6 +554,45 @@
       background-color: #10b981;
       box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);
       flex-shrink: 0;
+    }
+    .sparkline-strip {
+      margin-top: 8px;
+      padding: 5px 9px 4px 9px;
+      border-radius: 0.65rem;
+      background-color: rgba(2, 6, 23, 0.5);
+      border: 1px solid rgba(30, 41, 59, 0.6);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sparkline-label {
+      font-size: 9.5px;
+      color: #64748b;
+      font-family: 'Inter', sans-serif;
+      white-space: nowrap;
+      flex-shrink: 0;
+      min-width: 56px;
+    }
+    .sparkline-svg {
+      width: 100% !important;
+      height: 22px !important;
+      max-width: none !important;
+      max-height: 22px !important;
+      transform: none !important;
+      display: block;
+      overflow: visible;
+    }
+    #footer-app-version {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 1px 5px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    #footer-app-version:hover {
+      background-color: rgba(30, 41, 59, 0.8);
+      border-color: rgba(51, 65, 85, 0.9);
     }
   </style>
 </head>
@@ -579,7 +603,7 @@
       onmousedown="if(event.button === 0 && !event.target.closest('button, input, select, a, .no-drag')) { window.chrome?.webview?.postMessage({ action: 'drag' }); }"
       ondblclick="if(!event.target.closest('button, input, select, a, .no-drag')) { window.chrome?.webview?.postMessage({ action: 'maximize' }); }"
       class="cursor-default">
-    <div class="max-w-[1720px] w-full mx-auto px-3.5 py-2 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+    <div class="max-w-[2400px] w-full mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
       <!-- Sol: Marka ve Başlık -->
       <div class="flex items-center gap-3">
         <!-- PolyHeart 3D Kristal Kalp & Nabız Logosu -->
@@ -628,9 +652,15 @@
         </button>
 
         <!-- Modüler Sensör Yönetimi & Özelleştirme -->
-        <button onclick="openGlobalSettingsModal()" class="px-3.5 py-1.5 rounded-xl font-semibold bg-slate-900 border border-slate-700 hover:border-cyan-500 text-cyan-400 hover:text-white transition-all flex items-center gap-1.5 text-xs shadow-sm cursor-pointer" title="Sistem Sensör Havuzu & Modüler Yönetim Paneli">
+        <button onclick="openGlobalSettingsModal()" id="btn-customize-app" class="px-3.5 py-1.5 rounded-xl font-semibold bg-slate-900 border border-slate-700 hover:border-cyan-500 text-cyan-400 hover:text-white transition-all flex items-center gap-1.5 text-xs shadow-sm cursor-pointer" title="Sistem Sensör Havuzu & Modüler Yönetim Paneli">
           <span>⚙️</span>
-          <span>Özelleştir</span>
+          <span id="customize-app-label">Özelleştir</span>
+        </button>
+
+        <!-- Dil Geçişi (TR / EN) -->
+        <button onclick="toggleUiLanguage()" id="btn-lang-toggle" class="px-2.5 py-1.5 rounded-xl font-semibold bg-slate-900 border border-slate-700 hover:border-cyan-500 text-slate-300 hover:text-white transition-all flex items-center gap-1 text-xs shadow-sm cursor-pointer" title="Dil Değiştir / Switch Language">
+          <span>🌐</span>
+          <span id="lang-toggle-label">TR</span>
         </button>
 
         <!-- Windows Native Window Controls (Minimize, Maximize, Close) -->
@@ -645,15 +675,32 @@
 
   <!-- KAYDIRILABİLİR ANA İÇERİK ALANI -->
   <div id="app-scroll-viewport">
-    <div class="max-w-[1720px] w-full mx-auto p-2.5 md:p-3.5 space-y-2.5">
+    <div class="max-w-[2400px] w-full mx-auto p-3 md:p-4 space-y-3">
+
+    <!-- PAWNIO ÇEKİRDEK SÜRÜCÜ BİLDİRİM ÇUBUĞU (Yalnızca sürücü kurulu değilse görünür) -->
+    <div id="pawnio-banner" class="hidden rounded-xl border border-amber-500/40 bg-slate-900/90 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="text-base flex-shrink-0">⚡</span>
+        <div class="text-xs leading-snug">
+          <span id="pawnio-banner-title" class="font-semibold text-amber-300">Gelişmiş Donanım Sensörleri Devre Dışı:</span>
+          <span id="pawnio-banner-desc" class="text-slate-300 ml-1">CPU sıcaklığı, fan devirleri, anakart sıcaklıkları ve voltaj sensörleri için imzalı PawnIO sürücüsü gereklidir.</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button id="btn-install-pawnio" onclick="triggerPawnIoInstall()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs flex items-center gap-1.5 transition-all shadow cursor-pointer">
+          <span id="btn-install-pawnio-text">Sürücüyü Kur</span>
+        </button>
+        <button onclick="dismissPawnIoBanner()" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs cursor-pointer transition-colors" title="Kapat">✕</button>
+      </div>
+    </div>
 
     <!-- ====================================================
-         1. STANDART GÖRÜNÜM (11 DONANIM KARTI - SAF İSİM & DEĞER STANDARDI)
+         1. STANDART GÖRÜNÜM (RESPONSIVE 12-KOLON GRID)
          ==================================================== -->
-    <main id="standard-view" class="dashboard-fluid-container transition-all" style="display: flex !important;">
+    <main id="standard-view" class="dashboard-fluid-container transition-all">
 
       <!-- 1. İŞLEMCİ -->
-      <section id="card-cpu" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px;">
+      <section id="card-cpu" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -741,6 +788,13 @@
             </div>
           </div>
 
+          <div class="sparkline-strip" title="Son 60 saniye CPU Kullanım Trendi">
+            <span class="sparkline-label" data-i18n-spark="cpu_usage">Yük Trendi</span>
+            <svg id="spark-cpu_usage" class="sparkline-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
+              <polyline fill="none" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="" />
+            </svg>
+          </div>
+
           <!-- Metrik Ekle Butonu -->
           <div class="card-add-metric-bar hidden mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-center">
             <button onclick="addNewMetricSlot('cpu')" class="w-full py-1 px-3 rounded-lg bg-slate-900/80 hover:bg-cyan-950/60 border border-dashed border-slate-700 hover:border-cyan-500 text-cyan-400 hover:text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
@@ -761,7 +815,7 @@
       </section>
 
       <!-- 2. EKRAN KARTI -->
-      <section id="card-gpu" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px;">
+      <section id="card-gpu" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -849,6 +903,13 @@
             </div>
           </div>
 
+          <div class="sparkline-strip" title="Son 60 saniye GPU Kullanım Trendi">
+            <span class="sparkline-label" data-i18n-spark="gpu_usage">Yük Trendi</span>
+            <svg id="spark-gpu_usage" class="sparkline-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
+              <polyline fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="" />
+            </svg>
+          </div>
+
           <!-- Metrik Ekle Butonu -->
           <div class="card-add-metric-bar hidden mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-center">
             <button onclick="addNewMetricSlot('gpu')" class="w-full py-1 px-3 rounded-lg bg-slate-900/80 hover:bg-cyan-950/60 border border-dashed border-slate-700 hover:border-cyan-500 text-cyan-400 hover:text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
@@ -868,8 +929,111 @@
         </div>
       </section>
 
+      <!-- 2B. DAHİLİ EKRAN KARTI (iGPU - Otomatik Görünür) -->
+      <section id="card-igpu" draggable="false" data-card-span="auto" class="card-item card-hidden bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
+        <div class="flex-1 flex flex-col justify-between">
+          <div class="pb-2 border-b border-slate-800/80 mb-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 font-mono">Dahili GPU (iGPU)</span>
+              <div class="card-header-actions flex items-center gap-1.5">
+                <button onclick="toggleCardLock('card-igpu', this)" class="btn-card-lock text-slate-400 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Bu Kartı Kilitle / Boyutlandır">🔒</button>
+                <button onclick="openCardConfig('igpu', 'Dahili GPU (iGPU)')" class="text-slate-500 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Görünüm Ayarları">⚙️</button>
+              </div>
+            </div>
+            <h2 id="card-header-igpu" onclick="editItemPrompt('iGPU Adı', this.innerText, this)" class="text-sm font-bold text-white mt-0.5 truncate transition-colors" title="Dahili GPU">Dahili GPU</h2>
+          </div>
+
+          <div id="slots-container-igpu" class="flex-1 flex flex-col justify-between space-y-2">
+            <!-- Tier 1: İkili Dairesel Kadran -->
+            <div class="grid grid-cols-2 gap-2">
+              <div id="slot-igpu-1" onclick="openSlotFormatConfig('igpu', 1)" class="metric-slot group relative bg-slate-900/60 p-1.5 rounded-xl border border-slate-800/80 flex flex-col items-center justify-center text-center">
+                <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
+                <div class="relative w-20 h-20 flex items-center justify-center my-0.5">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                    <path class="text-slate-800" stroke-width="3.2" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="text-emerald-400" stroke-dasharray="0, 100" stroke-width="3.2" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  </svg>
+                  <div class="absolute flex flex-col items-center">
+                    <span class="text-sm font-bold text-slate-500 font-mono leading-none">—</span>
+                  </div>
+                </div>
+                <span class="slot-label text-xs text-slate-300 font-semibold truncate w-full mt-0.5">iGPU Sıcaklık</span>
+              </div>
+              <div id="slot-igpu-2" data-gauge-display="both" onclick="openSlotFormatConfig('igpu', 2)" class="metric-slot group relative bg-slate-900/60 p-1.5 rounded-xl border border-slate-800/80 flex flex-col items-center justify-center text-center">
+                <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
+                <div class="relative w-20 h-20 flex items-center justify-center my-0.5">
+                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                    <path class="text-slate-800" stroke-width="3.2" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="text-emerald-400" stroke-dasharray="0, 100" stroke-width="3.2" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  </svg>
+                  <div class="absolute flex flex-col items-center">
+                    <span class="text-sm font-bold text-slate-500 font-mono leading-none">—</span>
+                  </div>
+                </div>
+                <span class="slot-label text-xs text-slate-300 font-semibold truncate w-full mt-0.5">iGPU Kullanım</span>
+              </div>
+            </div>
+
+            <!-- Tier 2: İlerleme Çubukları -->
+            <div class="space-y-1.5">
+              <div id="slot-igpu-3" onclick="openSlotFormatConfig('igpu', 3)" class="metric-slot group relative bg-slate-900/60 p-2 rounded-xl border border-slate-800/80 space-y-1">
+                <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-slate-300 font-medium">Frekans</span>
+                  <span class="text-sm font-bold text-slate-500 font-mono">—</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full" style="width: 0%;"></div>
+                </div>
+              </div>
+              <div id="slot-igpu-4" onclick="openSlotFormatConfig('igpu', 4)" class="metric-slot group relative bg-slate-900/60 p-2 rounded-xl border border-slate-800/80 space-y-1">
+                <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-slate-300 font-medium">VRAM Kullanımı</span>
+                  <span class="text-sm font-bold text-slate-500 font-mono">—</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tier 3: Güç -->
+            <div class="grid grid-cols-1 gap-2 text-xs font-mono">
+              <div id="slot-igpu-5" onclick="openSlotFormatConfig('igpu', 5)" class="metric-slot group relative bg-slate-950/50 p-2 rounded-xl border border-slate-800/60 flex items-center justify-between">
+                <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
+                <span class="text-slate-400 text-[10px] font-sans">Güç Tüketimi</span>
+                <span class="font-bold text-slate-500 text-sm font-mono">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sparkline-strip" title="Son 60 saniye iGPU Kullanım Trendi">
+            <span class="sparkline-label" data-i18n-spark="igpu_usage">Yük Trendi</span>
+            <svg id="spark-igpu_usage" class="sparkline-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
+              <polyline fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="" />
+            </svg>
+          </div>
+
+          <div class="card-add-metric-bar hidden mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-center">
+            <button onclick="addNewMetricSlot('igpu')" class="w-full py-1 px-3 rounded-lg bg-slate-900/80 hover:bg-cyan-950/60 border border-dashed border-slate-700 hover:border-cyan-500 text-cyan-400 hover:text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+              <span>➕</span><span>Metrik Ekle</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card-resize-bar hidden mt-1.5 pt-1.5 border-t border-cyan-800/50 flex items-center justify-between text-[11px] text-cyan-300 font-mono">
+          <span>Genişlik:</span>
+          <div class="flex items-center gap-1">
+            <button onclick="setCardFlex('card-igpu', 'default', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">Varsayılan</button>
+            <button onclick="setCardFlex('card-igpu', '2x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">2x</button>
+            <button onclick="setCardFlex('card-igpu', '3x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">3x</button>
+          </div>
+        </div>
+      </section>
+
       <!-- 3. BELLEK -->
-      <section id="card-ram" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px;">
+      <section id="card-ram" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -957,6 +1121,13 @@
             </div>
           </div>
 
+          <div class="sparkline-strip" title="Son 60 saniye RAM Doluluk Trendi">
+            <span class="sparkline-label" data-i18n-spark="ram_usage">RAM Trendi</span>
+            <svg id="spark-ram_usage" class="sparkline-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
+              <polyline fill="none" stroke="#10b981" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="" />
+            </svg>
+          </div>
+
           <!-- Metrik Ekle Butonu -->
           <div class="card-add-metric-bar hidden mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-center">
             <button onclick="addNewMetricSlot('ram')" class="w-full py-1 px-3 rounded-lg bg-slate-900/80 hover:bg-cyan-950/60 border border-dashed border-slate-700 hover:border-cyan-500 text-cyan-400 hover:text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
@@ -977,7 +1148,7 @@
       </section>
 
       <!-- 4. SOĞUTMA & FANLAR -->
-      <section id="card-cooler" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px;">
+      <section id="card-cooler" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -996,13 +1167,13 @@
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                  <span class="slot-status-dot w-2 h-2 rounded-full bg-cyan-400"></span>
+                  <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                   <span class="text-xs text-slate-300 font-medium font-sans">PUMP Fan 1 (Pompa)</span>
                 </div>
-                <span class="text-sm font-bold text-cyan-400 font-mono">3850 RPM (%64)</span>
+                <span class="text-sm font-bold text-slate-500 font-mono">—</span>
               </div>
               <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-cyan-500 to-teal-400 rounded-full" style="width: 64%;"></div>
+                <div class="h-full bg-gradient-to-r from-cyan-500 to-teal-400 rounded-full" style="width: 0%;"></div>
               </div>
             </div>
 
@@ -1011,13 +1182,13 @@
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                  <span class="slot-status-dot w-2 h-2 rounded-full bg-cyan-400"></span>
+                  <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                   <span class="text-xs text-slate-300 font-medium font-sans">CPU Fan 1 (Radyatör)</span>
                 </div>
-                <span class="text-sm font-bold text-cyan-400 font-mono">2017 RPM (%50)</span>
+                <span class="text-sm font-bold text-slate-500 font-mono">—</span>
               </div>
               <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full" style="width: 50%;"></div>
+                <div class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full" style="width: 0%;"></div>
               </div>
             </div>
 
@@ -1026,13 +1197,13 @@
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                  <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                   <span class="text-xs text-slate-300 font-medium font-sans">SYS Fan 1 (Ön/Yan)</span>
                 </div>
-                <span class="text-sm font-bold text-emerald-400 font-mono">1439 RPM (%45)</span>
+                <span class="text-sm font-bold text-slate-500 font-mono">—</span>
               </div>
               <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full" style="width: 45%;"></div>
+                <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full" style="width: 0%;"></div>
               </div>
             </div>
 
@@ -1041,13 +1212,13 @@
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                  <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                   <span class="text-xs text-slate-300 font-medium font-sans">SYS Fan 5 (Egzoz)</span>
                 </div>
-                <span class="text-sm font-bold text-emerald-400 font-mono">1312 RPM (%41)</span>
+                <span class="text-sm font-bold text-slate-500 font-mono">—</span>
               </div>
               <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full" style="width: 41%;"></div>
+                <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full" style="width: 0%;"></div>
               </div>
             </div>
 
@@ -1075,7 +1246,7 @@
       </section>
 
       <!-- 5. ANAKART SICAKLIKLARI -->
-      <section id="card-mb-temps" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px;">
+      <section id="card-mb-temps" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -1093,50 +1264,40 @@
             <div id="slot-mb-temps-1" onclick="openSlotFormatConfig('mb-temps', 1)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">VRM (MOSFET)</span>
               </div>
-              <span class="text-sm font-bold text-emerald-400 font-mono">45<span class="text-[9px] text-slate-400 ml-0.5">°C</span></span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 2. X870E Chipset -->
             <div id="slot-mb-temps-2" onclick="openSlotFormatConfig('mb-temps', 2)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span class="text-xs text-slate-300 font-medium font-sans">X870E Yonga Seti</span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
+                <span class="text-xs text-slate-300 font-medium font-sans">Yonga Seti (Chipset)</span>
               </div>
-              <span class="text-sm font-bold text-emerald-400 font-mono">47<span class="text-[9px] text-slate-400 ml-0.5">°C</span></span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 3. PCIe Yuvası -->
             <div id="slot-mb-temps-3" onclick="openSlotFormatConfig('mb-temps', 3)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span class="text-xs text-slate-300 font-medium font-sans">PCIe 5.0 Yuvası</span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
+                <span class="text-xs text-slate-300 font-medium font-sans">PCIe Yuvası</span>
               </div>
-              <span class="text-sm font-bold text-emerald-400 font-mono">39<span class="text-[9px] text-slate-400 ml-0.5">°C</span></span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 4. Sistem PCB -->
             <div id="slot-mb-temps-4" onclick="openSlotFormatConfig('mb-temps', 4)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">Sistem (PCB)</span>
               </div>
-              <span class="text-sm font-bold text-emerald-400 font-mono">36<span class="text-[9px] text-slate-400 ml-0.5">°C</span></span>
-            </div>
-
-            <!-- 5. Ortam Sıcaklığı -->
-            <div id="slot-mb-temps-5" onclick="openSlotFormatConfig('mb-temps', 5)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
-              <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
-              <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span class="text-xs text-slate-300 font-medium font-sans">Ortam Sıcaklığı</span>
-              </div>
-              <span class="text-sm font-bold text-emerald-400 font-mono">34<span class="text-[9px] text-slate-400 ml-0.5">°C</span></span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <div id="custom-slots-mb-temps" class="space-y-2"></div>
@@ -1162,7 +1323,7 @@
       </section>
 
       <!-- 6. ANAKART VOLTAJLARI & GÜÇ -->
-      <section id="card-mb-voltages" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px;">
+      <section id="card-mb-voltages" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -1180,70 +1341,70 @@
             <div id="slot-mb-voltages-1" onclick="openSlotFormatConfig('mb-voltages', 1)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-1.5 px-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">+12V Hattı</span>
               </div>
-              <span class="text-sm font-bold text-emerald-400 font-mono">12,04 V</span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 2. +5V Hattı -->
             <div id="slot-mb-voltages-2" onclick="openSlotFormatConfig('mb-voltages', 2)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-1.5 px-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">+5V Hattı</span>
               </div>
-              <span class="text-sm font-bold text-emerald-400 font-mono">5,01 V</span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 3. +3.3V Hattı -->
             <div id="slot-mb-voltages-3" onclick="openSlotFormatConfig('mb-voltages', 3)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-1.5 px-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">+3.3V Hattı</span>
               </div>
-              <span class="text-sm font-bold text-emerald-400 font-mono">3,33 V</span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 4. CPU VCore -->
             <div id="slot-mb-voltages-4" onclick="openSlotFormatConfig('mb-voltages', 4)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-1.5 px-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">CPU VCore</span>
               </div>
-              <span class="text-sm font-bold text-cyan-400 font-mono">1,18 V</span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 5. CPU SoC -->
             <div id="slot-mb-voltages-5" onclick="openSlotFormatConfig('mb-voltages', 5)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-1.5 px-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">CPU SoC</span>
               </div>
-              <span class="text-sm font-bold text-cyan-400 font-mono">1,20 V</span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 6. DRAM Voltajı -->
             <div id="slot-mb-voltages-6" onclick="openSlotFormatConfig('mb-voltages', 6)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-1.5 px-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">DRAM Voltajı</span>
               </div>
-              <span class="text-sm font-bold text-cyan-400 font-mono">1,35 V</span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <!-- 7. Toplam Sistem Gücü -->
             <div id="slot-mb-voltages-7" onclick="openSlotFormatConfig('mb-voltages', 7)" class="metric-slot group relative bg-slate-900/60 hover:bg-slate-800/70 p-1.5 px-2 rounded-xl border border-slate-800/80 flex items-center justify-between transition-colors">
               <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
               <div class="flex items-center gap-2">
-                <span class="slot-status-dot w-2 h-2 rounded-full bg-amber-400"></span>
+                <span class="slot-status-dot w-2 h-2 rounded-full bg-slate-600"></span>
                 <span class="text-xs text-slate-300 font-medium font-sans">Toplam Sistem Gücü</span>
               </div>
-              <span class="text-sm font-bold text-amber-400 font-mono">142,9 W</span>
+              <span class="text-sm font-bold text-slate-500 font-mono">—</span>
             </div>
 
             <div id="custom-slots-mb-voltages" class="space-y-2"></div>
@@ -1268,8 +1429,8 @@
         </div>
       </section>
 
-      <!-- 7. DEPOLAMA 1 (Varsayılan Genişlik: 2x / %50) -->
-      <section id="card-storage-1" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px; flex: 2 1 calc(50% - 0.375rem); max-width: calc(50% - 0.375rem);">
+      <!-- 7. DEPOLAMA 1 -->
+      <section id="card-storage-1" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -1369,15 +1530,15 @@
         <div class="card-resize-bar hidden mt-1.5 pt-1.5 border-t border-cyan-800/50 flex items-center justify-between text-[11px] text-cyan-300 font-mono">
           <span>Genişlik:</span>
           <div class="flex items-center gap-1">
-            <button onclick="setCardFlex('card-storage-1', 'default', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">Varsayılan</button>
-            <button onclick="setCardFlex('card-storage-1', '2x', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">2x</button>
+            <button onclick="setCardFlex('card-storage-1', 'default', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">Varsayılan</button>
+            <button onclick="setCardFlex('card-storage-1', '2x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">2x</button>
             <button onclick="setCardFlex('card-storage-1', '3x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">3x</button>
           </div>
         </div>
       </section>
 
-      <!-- 8. DEPOLAMA 2 (Varsayılan Genişlik: 2x / %50) -->
-      <section id="card-storage-2" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px; flex: 2 1 calc(50% - 0.375rem); max-width: calc(50% - 0.375rem);">
+      <!-- 8. DEPOLAMA 2 -->
+      <section id="card-storage-2" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -1477,15 +1638,15 @@
         <div class="card-resize-bar hidden mt-1.5 pt-1.5 border-t border-cyan-800/50 flex items-center justify-between text-[11px] text-cyan-300 font-mono">
           <span>Genişlik:</span>
           <div class="flex items-center gap-1">
-            <button onclick="setCardFlex('card-storage-2', 'default', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">Varsayılan</button>
-            <button onclick="setCardFlex('card-storage-2', '2x', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">2x</button>
+            <button onclick="setCardFlex('card-storage-2', 'default', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">Varsayılan</button>
+            <button onclick="setCardFlex('card-storage-2', '2x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">2x</button>
             <button onclick="setCardFlex('card-storage-2', '3x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">3x</button>
           </div>
         </div>
       </section>
 
-      <!-- 9. AĞ: ETHERNET (Varsayılan Genişlik: 2x / %50) -->
-      <section id="card-net-lan" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px; flex: 2 1 calc(50% - 0.375rem); max-width: calc(50% - 0.375rem);">
+      <!-- 9. AĞ: ETHERNET -->
+      <section id="card-net-lan" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -1568,6 +1729,13 @@
             </div>
           </div>
 
+          <div class="sparkline-strip" title="Son 60 saniye LAN İndirme Trendi">
+            <span class="sparkline-label" data-i18n-spark="eth_down">LAN Hız</span>
+            <svg id="spark-eth_down" class="sparkline-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
+              <polyline fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="" />
+            </svg>
+          </div>
+
           <!-- Metrik Ekle Butonu -->
           <div class="card-add-metric-bar hidden mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-center">
             <button onclick="addNewMetricSlot('net-lan')" class="w-full py-1 px-3 rounded-lg bg-slate-900/80 hover:bg-cyan-950/60 border border-dashed border-slate-700 hover:border-cyan-500 text-cyan-400 hover:text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
@@ -1580,15 +1748,15 @@
         <div class="card-resize-bar hidden mt-1.5 pt-1.5 border-t border-cyan-800/50 flex items-center justify-between text-[11px] text-cyan-300 font-mono">
           <span>Genişlik:</span>
           <div class="flex items-center gap-1">
-            <button onclick="setCardFlex('card-net-lan', 'default', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">Varsayılan</button>
-            <button onclick="setCardFlex('card-net-lan', '2x', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">2x</button>
+            <button onclick="setCardFlex('card-net-lan', 'default', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">Varsayılan</button>
+            <button onclick="setCardFlex('card-net-lan', '2x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">2x</button>
             <button onclick="setCardFlex('card-net-lan', '3x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">3x</button>
           </div>
         </div>
       </section>
 
-      <!-- 10. AĞ: WI-FI (Varsayılan Genişlik: 2x / %50) -->
-      <section id="card-net-wifi" draggable="false" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between" style="min-height: 355px; flex: 2 1 calc(50% - 0.375rem); max-width: calc(50% - 0.375rem);">
+      <!-- 10. AĞ: WI-FI -->
+      <section id="card-net-wifi" draggable="false" data-card-span="auto" class="card-item bg-[#111622] border border-slate-800 rounded-2xl p-3.5 shadow-xl flex flex-col justify-between">
         <div class="flex-1 flex flex-col justify-between">
           <div class="pb-2 border-b border-slate-800/80 mb-1.5">
             <div class="flex items-center justify-between">
@@ -1671,6 +1839,13 @@
             </div>
           </div>
 
+          <div class="sparkline-strip" title="Son 60 saniye Wi-Fi İndirme Trendi">
+            <span class="sparkline-label" data-i18n-spark="wifi_down">Wi-Fi Hız</span>
+            <svg id="spark-wifi_down" class="sparkline-svg" viewBox="0 0 120 20" preserveAspectRatio="none">
+              <polyline fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="" />
+            </svg>
+          </div>
+
           <!-- Metrik Ekle Butonu -->
           <div class="card-add-metric-bar hidden mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-center">
             <button onclick="addNewMetricSlot('net-wifi')" class="w-full py-1 px-3 rounded-lg bg-slate-900/80 hover:bg-cyan-950/60 border border-dashed border-slate-700 hover:border-cyan-500 text-cyan-400 hover:text-cyan-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
@@ -1683,8 +1858,8 @@
         <div class="card-resize-bar hidden mt-1.5 pt-1.5 border-t border-cyan-800/50 flex items-center justify-between text-[11px] text-cyan-300 font-mono">
           <span>Genişlik:</span>
           <div class="flex items-center gap-1">
-            <button onclick="setCardFlex('card-net-wifi', 'default', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">Varsayılan</button>
-            <button onclick="setCardFlex('card-net-wifi', '2x', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">2x</button>
+            <button onclick="setCardFlex('card-net-wifi', 'default', this)" class="px-2 py-0.5 rounded bg-cyan-700 text-white font-bold">Varsayılan</button>
+            <button onclick="setCardFlex('card-net-wifi', '2x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">2x</button>
             <button onclick="setCardFlex('card-net-wifi', '3x', this)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white">3x</button>
           </div>
         </div>
@@ -1714,7 +1889,7 @@
       <span id="footer-auto-ram-badge" class="hidden font-mono" style="color:#22d3ee;font-size:10px;flex-shrink:0;">Oto RAM &lt;%5</span>
     </div>
     <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
-      <span id="footer-app-version" class="font-mono" style="color:#64748b;font-size:10px;">v1.2.4</span>
+      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.3.0</button>
       <span style="color:#334155;">•</span>
       <span>Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
     </div>
@@ -1742,6 +1917,7 @@
       <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs border-b border-slate-800/80" id="sensor-category-tabs">
         <button onclick="selectSensorCategory('cpu')" id="tab-cat-cpu" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-cyan-600 text-white font-bold cursor-pointer transition-all">🖥️ İşlemci</button>
         <button onclick="selectSensorCategory('gpu')" id="tab-cat-gpu" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer transition-all">🎮 Ekran Kartı</button>
+        <button onclick="selectSensorCategory('igpu')" id="tab-cat-igpu" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer transition-all">🧩 iGPU</button>
         <button onclick="selectSensorCategory('ram')" id="tab-cat-ram" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer transition-all">⚡ Bellek</button>
         <button onclick="selectSensorCategory('storage')" id="tab-cat-storage" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer transition-all">💾 Depolama</button>
         <button onclick="selectSensorCategory('cooling')" id="tab-cat-cooling" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer transition-all">🌀 Soğutma</button>
@@ -1781,6 +1957,7 @@
             <select id="slot-target-card-picker" onchange="onSlotTargetCardChanged()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-sans text-xs focus:outline-none focus:border-cyan-500">
               <option value="cpu">🖥️ İşlemci</option>
               <option value="gpu">🎮 Ekran Kartı</option>
+              <option value="igpu">🧩 iGPU</option>
               <option value="ram">⚡ Bellek</option>
               <option value="cooler">🌀 Soğutma &amp; Fanlar</option>
               <option value="storage-1">💾 Depolama 1</option>
@@ -2106,10 +2283,21 @@
           { id: "gpu_temp", name: "GPU Sıcaklık", value: "39", unit: "°C", percent: 39, defaultMax: 100, desc: "Grafik İşlemci Çekirdek Isısı" },
           { id: "gpu_usage", name: "GPU Kullanım", value: "12", unit: "%", percent: 12, defaultMax: 100, desc: "GPU Çekirdek Yükü" },
           { id: "gpu_clock", name: "GPU Frekans", value: "1980", unit: "MHz", percent: 64, defaultMax: 3100, desc: "Boost Çekirdek Frekansı" },
-          { id: "gpu_vram_used", name: "VRAM Kullanımı", value: "2.8 / 16", unit: "GB", percent: 18, defaultMax: 16, desc: "16GB GDDR7 Bellek Kullanımı" },
+          { id: "gpu_vram_used", name: "VRAM Kullanımı", value: "2.8 / 16", unit: "GB", percent: 18, defaultMax: 16, desc: "VRAM Bellek Kullanımı" },
           { id: "gpu_hotspot", name: "Hotspot Sıcaklığı", value: "50", unit: "°C", percent: 48, defaultMax: 105, desc: "En Sıcak Nokta Sıcaklığı" },
           { id: "gpu_power", name: "GPU Güç Tüketimi", value: "33.1", unit: "W", percent: 10, defaultMax: 360, desc: "Toplam Grafik Kartı Gücü" },
-          { id: "gpu_mem_clock", name: "GPU Bellek Frekansı", value: "15001", unit: "MHz", percent: 94, defaultMax: 16000, desc: "GDDR7 Bellek Saat Hızı" }
+          { id: "gpu_mem_clock", name: "GPU Bellek Frekansı", value: "15001", unit: "MHz", percent: 94, defaultMax: 16000, desc: "VRAM Bellek Saat Hızı" }
+        ]
+      },
+      igpu: {
+        title: "Dahili GPU (iGPU)",
+        icon: "🧩",
+        sensors: [
+          { id: "igpu_temp", name: "iGPU Sıcaklık", value: "—", unit: "°C", percent: 0, defaultMax: 100, desc: "Dahili Grafik Çekirdek Sıcaklığı" },
+          { id: "igpu_usage", name: "iGPU Kullanım", value: "—", unit: "%", percent: 0, defaultMax: 100, desc: "Dahili GPU Çekirdek Yükü" },
+          { id: "igpu_clock", name: "iGPU Frekans", value: "—", unit: "MHz", percent: 0, defaultMax: 3000, desc: "Dahili GPU Saat Hızı" },
+          { id: "igpu_vram_used", name: "iGPU VRAM", value: "—", unit: "GB", percent: 0, defaultMax: 16, desc: "Paylaşımlı / Ayrılmış Bellek Kullanımı" },
+          { id: "igpu_power", name: "iGPU Güç", value: "—", unit: "W", percent: 0, defaultMax: 80, desc: "Dahili GPU Güç Tüketimi" }
         ]
       },
       ram: {
@@ -2199,12 +2387,13 @@
 
     function captureLayoutSnapshot() {
       const container = document.getElementById('standard-view');
+      if (!container) return;
       const cards = Array.from(container.children);
       layoutSnapshot = cards.map(c => ({
         id: c.id,
-        flex: c.style.flex || '',
-        maxWidth: c.style.maxWidth || '',
-        display: c.style.display || '',
+        cardSpan: c.dataset.cardSpan || 'auto',
+        userHidden: c.hasAttribute('data-user-hidden'),
+        userShown: c.hasAttribute('data-user-shown'),
         html: c.innerHTML
       }));
     }
@@ -2212,38 +2401,145 @@
     function restoreLayoutSnapshot() {
       if (!layoutSnapshot) return;
       const container = document.getElementById('standard-view');
+      if (!container) return;
       layoutSnapshot.forEach(item => {
         const el = document.getElementById(item.id);
         if (el) {
-          el.style.flex = item.flex || '';
-          el.style.maxWidth = item.maxWidth || '';
-          if (item.display !== undefined) el.style.display = item.display;
           el.innerHTML = item.html;
+          el.dataset.cardSpan = item.cardSpan || 'auto';
+          el.style.flex = '';
+          el.style.maxWidth = '';
+          el.style.display = '';
+          if (item.userHidden) {
+            el.setAttribute('data-user-hidden', '1');
+            el.removeAttribute('data-user-shown');
+            el.classList.add('card-hidden');
+          } else if (item.userShown) {
+            el.setAttribute('data-user-shown', '1');
+            el.removeAttribute('data-user-hidden');
+            el.classList.remove('card-hidden');
+          } else {
+            el.removeAttribute('data-user-hidden');
+            el.removeAttribute('data-user-shown');
+          }
           container.appendChild(el);
         }
       });
       setupSlotDragAndDrop();
+      rebalanceDashboardGrid();
     }
 
     function persistStandardLayoutToStorage() {
       try {
         captureLayoutSnapshot();
         if (layoutSnapshot) {
-          localStorage.setItem('corepulse_std_layout_v3', JSON.stringify(layoutSnapshot));
+          localStorage.setItem('corepulse_std_layout_v4', JSON.stringify(layoutSnapshot));
         }
       } catch(e) {}
     }
 
     function loadPersistedStandardLayout() {
       try {
-        const saved = localStorage.getItem('corepulse_std_layout_v3');
-        if (!saved) return;
+        localStorage.removeItem('corepulse_std_layout_v3');
+        const saved = localStorage.getItem('corepulse_std_layout_v4');
+        if (!saved) {
+          rebalanceDashboardGrid();
+          return;
+        }
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
           layoutSnapshot = parsed;
           restoreLayoutSnapshot();
+        } else {
+          rebalanceDashboardGrid();
         }
-      } catch(e) {}
+      } catch(e) {
+        rebalanceDashboardGrid();
+      }
+    }
+
+    function getTargetColumnsForWidth(w) {
+      if (!w || w >= 1520) return 4;
+      if (w >= 1080) return 3;
+      if (w >= 700) return 2;
+      return 1;
+    }
+
+    function syncCardResizeBarButtons(card, spanMode) {
+      const bar = card.querySelector('.card-resize-bar .flex');
+      if (!bar) return;
+      const targetIdx = spanMode === '2' ? 1 : (spanMode === '3' ? 2 : 0);
+      const btns = bar.querySelectorAll('button');
+      btns.forEach((b, idx) => {
+        b.className = idx === targetIdx
+          ? 'px-2 py-0.5 rounded bg-cyan-700 text-white font-bold'
+          : 'px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white';
+      });
+    }
+
+    function rebalanceDashboardGrid() {
+      const container = document.getElementById('standard-view');
+      if (!container) return;
+
+      const viewport = document.getElementById('app-scroll-viewport');
+      const w = container.clientWidth || (viewport ? viewport.clientWidth - 28 : window.innerWidth - 32);
+      const cols = getTargetColumnsForWidth(w);
+      const baseSpan = Math.max(1, Math.floor(12 / cols));
+
+      const visibleCards = Array.from(container.children).filter(
+        c => c.classList.contains('card-item') && !c.classList.contains('card-hidden')
+      );
+      if (visibleCards.length === 0) return;
+
+      const entries = visibleCards.map(card => {
+        const rawMode = card.dataset.cardSpan || 'auto';
+        const mode = (rawMode === '2' || rawMode === '3') ? rawMode : 'auto';
+        let reqSpan = baseSpan;
+        if (mode === '3') reqSpan = 12;
+        else if (mode === '2') reqSpan = Math.min(12, baseSpan * 2);
+        return { card, mode, reqSpan, assignedSpan: reqSpan };
+      });
+
+      const rows = [];
+      let curRow = [];
+      let curUsed = 0;
+      for (const item of entries) {
+        if (curRow.length > 0 && curUsed + item.reqSpan > 12) {
+          rows.push(curRow);
+          curRow = [item];
+          curUsed = item.reqSpan;
+        } else {
+          curRow.push(item);
+          curUsed += item.reqSpan;
+        }
+      }
+      if (curRow.length > 0) rows.push(curRow);
+
+      for (const row of rows) {
+        const used = row.reduce((acc, it) => acc + it.assignedSpan, 0);
+        const rem = 12 - used;
+        if (rem > 0) {
+          const autoItems = row.filter(it => it.mode === 'auto');
+          if (autoItems.length === row.length) {
+            const per = Math.floor(12 / row.length);
+            let extra = 12 % row.length;
+            for (const it of row) {
+              it.assignedSpan = per + (extra-- > 0 ? 1 : 0);
+            }
+          } else if (autoItems.length > 0) {
+            const addEach = Math.floor(rem / autoItems.length);
+            let extra = rem % autoItems.length;
+            for (const it of autoItems) {
+              it.assignedSpan += addEach + (extra-- > 0 ? 1 : 0);
+            }
+          }
+        }
+
+        for (const it of row) {
+          it.card.style.gridColumn = `span ${it.assignedSpan} / span ${it.assignedSpan}`;
+          syncCardResizeBarButtons(it.card, it.mode);
+        }
+      }
     }
 
     // ==================== GLOBAL KİLİT (KAYDET & VAZGEÇ KİLİT İKONU YANINDA) ====================
@@ -2351,8 +2647,9 @@
       const toggleLabel = document.getElementById('view-toggle-label');
 
       if (viewName === 'standard') {
-        stdView.style.setProperty('display', 'flex', 'important');
+        stdView.style.setProperty('display', 'grid', 'important');
         customView.classList.add('hidden');
+        requestAnimationFrame(() => rebalanceDashboardGrid());
         
         if (toggleIcon) toggleIcon.innerText = '📊';
         if (toggleLabel) toggleLabel.innerText = 'Standart';
@@ -2441,6 +2738,8 @@
       cpu_hot_core: { mode: 'val', limits: [55, 72, 86] },
       gpu_temp: { mode: 'val', limits: [52, 68, 82] },
       gpu_hotspot: { mode: 'val', limits: [58, 74, 88] },
+      igpu_temp: { mode: 'val', limits: [52, 68, 82] },
+      igpu_hotspot: { mode: 'val', limits: [58, 74, 88] },
       mb_vrm_temp: { mode: 'val', limits: [52, 68, 84] },
       mb_chipset_temp: { mode: 'val', limits: [52, 68, 82] },
 
@@ -2460,6 +2759,7 @@
       // Yük / Kullanım / Bellek (% üzerinden 4 kademe)
       cpu_usage: { mode: 'pct', limits: [35, 68, 86] },
       gpu_usage: { mode: 'pct', limits: [40, 75, 92] },
+      igpu_usage: { mode: 'pct', limits: [40, 75, 92] },
       ram_usage: { mode: 'pct', limits: [45, 72, 88] },
       ram_used: { mode: 'pct', limits: [45, 72, 88] },
       ram_vdd: { mode: 'pct', limits: [45, 72, 88] },
@@ -2617,12 +2917,13 @@
         ? Math.round(Number(effectivePct))
         : null;
 
-      if (sensorId === 'cpu_usage' || sensorId === 'gpu_usage') {
+      if (sensorId === 'cpu_usage' || sensorId === 'gpu_usage' || sensorId === 'igpu_usage') {
         const isGpu = sensorId === 'gpu_usage';
-        const clk = findSensorById(isGpu ? 'gpu_clock' : 'cpu_clock');
+        const isIgpu = sensorId === 'igpu_usage';
+        const clk = findSensorById(isIgpu ? 'igpu_clock' : (isGpu ? 'gpu_clock' : 'cpu_clock'));
         const numVal = parseFloat(strVal);
         const safeVal = !isNaN(numVal) ? Math.min(100, Math.max(0, Math.round(numVal))) : strVal;
-        const clkText = (clk && clk.value && clk.value !== '--') ? `${clk.value} MHz` : `%${safeVal}`;
+        const clkText = (clk && clk.value && clk.value !== '--' && clk.value !== '—') ? `${clk.value} MHz` : `%${safeVal}`;
         return { pctText: `%${safeVal}`, numText: clkText, hasDual: true };
       }
       if (sensorId === 'ram_usage') {
@@ -2669,6 +2970,9 @@
     }
 
     function formatGaugeCenterHtml(sensorId, val, unit, effectivePct, displayMode, contextType, dialSizeVmin) {
+      if (val === '—' || val === '--' || val === '' || val === null || val === undefined) {
+        return '—';
+      }
       const mode = displayMode || 'standard';
       const parts = getGaugeDisplayParts(sensorId, val, unit, effectivePct);
 
@@ -3563,33 +3867,32 @@
       showToast('Kart ayarları kaydedildi ✓');
     }
 
-    function setCardFlex(cardId, flexStyle, clickedBtn) {
+    function setCardFlex(cardId, flexStyle, clickedBtn, silentPersist) {
       const card = document.getElementById(cardId);
       if (!card) return;
-      if (!flexStyle || flexStyle.includes('25%') || flexStyle.includes('33%') || flexStyle === 'default') {
-        card.style.flex = '';
-        card.style.maxWidth = '';
-      } else if (flexStyle.includes('50%') || flexStyle === '2x') {
-        card.style.flex = '2 1 calc(50% - 0.375rem)';
-        card.style.maxWidth = 'calc(50% - 0.375rem)';
+      let spanMode = 'auto';
+      if (!flexStyle || flexStyle.includes('25%') || flexStyle.includes('33%') || flexStyle === 'default' || flexStyle === 'auto') {
+        spanMode = 'auto';
+      } else if (flexStyle.includes('50%') || flexStyle === '2x' || flexStyle === '2') {
+        spanMode = '2';
       } else {
-        card.style.flex = '3 1 100%';
-        card.style.maxWidth = '100%';
+        spanMode = '3';
       }
-      const btn = clickedBtn || (window.event && window.event.target && window.event.target.tagName === 'BUTTON' ? window.event.target : null);
-      if (btn && btn.parentElement) {
-        btn.parentElement.querySelectorAll('button').forEach(b => {
-          b.className = 'px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-700 text-white';
-        });
-        btn.className = 'px-2 py-0.5 rounded bg-cyan-700 text-white font-bold';
+
+      card.dataset.cardSpan = spanMode;
+      rebalanceDashboardGrid();
+
+      if (silentPersist) {
+        persistStandardLayoutToStorage();
+      } else {
+        showToast(window.currentLang === 'en' ? 'Card width updated ✓' : 'Genişlik güncellendi ✓');
       }
-      showToast('Genişlik güncellendi ✓');
     }
 
     function setCardSpan(cardId, span) {
-      if (span === 1) setCardFlex(cardId, '1 1 calc(25% - 1rem)');
-      else if (span === 2) setCardFlex(cardId, '2 1 calc(50% - 1rem)');
-      else setCardFlex(cardId, '3 1 100%');
+      if (span === 1) setCardFlex(cardId, 'auto');
+      else if (span === 2) setCardFlex(cardId, '2');
+      else setCardFlex(cardId, '3');
     }
 
     function applyModalFlex(flexStyle) {
@@ -3690,25 +3993,27 @@
     }
 
     function renderCardsVisibilityManager(container, badge) {
-      badge.innerText = '10 Donanım Kartı Görünürlük Yönetimi';
+      const isEn = window.currentLang === 'en';
+      badge.innerText = isEn ? '11 Hardware Cards Visibility' : '11 Donanım Kartı Görünürlük Yönetimi';
       const cards = [
-        { id: 'card-cpu', name: '🖥️ İşlemci Kartı' },
-        { id: 'card-gpu', name: '🎮 Ekran Kartı Kartı' },
-        { id: 'card-ram', name: '⚡ Bellek Kartı' },
-        { id: 'card-cooler', name: '🌀 Soğutma & Fanlar Kartı' },
-        { id: 'card-storage-1', name: '💾 Depolama 1 (Lexar 2TB)' },
-        { id: 'card-storage-2', name: '💾 Depolama 2 (Kingston 4TB)' },
-        { id: 'card-net-lan', name: '🌐 Ağ: Ethernet (5GbE)' },
-        { id: 'card-net-wifi', name: '🌐 Ağ: Wi-Fi (Wi-Fi 7)' },
-        { id: 'card-mb-temps', name: '🌡️ Anakart Sıcaklıkları' },
-        { id: 'card-mb-voltages', name: '⚡ Anakart Voltajları' }
+        { id: 'card-cpu', name: isEn ? '🖥️ Processor' : '🖥️ İşlemci Kartı' },
+        { id: 'card-gpu', name: isEn ? '🎮 Graphics Card (GPU)' : '🎮 Ekran Kartı Kartı' },
+        { id: 'card-igpu', name: isEn ? '🧩 Integrated GPU (iGPU)' : '🧩 Dahili GPU (iGPU)' },
+        { id: 'card-ram', name: isEn ? '⚡ Memory (RAM)' : '⚡ Bellek Kartı' },
+        { id: 'card-cooler', name: isEn ? '🌀 Cooling & Fans' : '🌀 Soğutma & Fanlar Kartı' },
+        { id: 'card-storage-1', name: isEn ? '💾 Storage 1' : '💾 Depolama 1' },
+        { id: 'card-storage-2', name: isEn ? '💾 Storage 2' : '💾 Depolama 2' },
+        { id: 'card-net-lan', name: isEn ? '🌐 Network: Ethernet' : '🌐 Ağ: Ethernet' },
+        { id: 'card-net-wifi', name: isEn ? '🌐 Network: Wi-Fi' : '🌐 Ağ: Wi-Fi' },
+        { id: 'card-mb-temps', name: isEn ? '🌡️ Motherboard Temps' : '🌡️ Anakart Sıcaklıkları' },
+        { id: 'card-mb-voltages', name: isEn ? '⚡ Voltages & Power' : '⚡ Anakart Voltajları' }
       ];
 
       let html = '<div class="p-3 bg-slate-900/60 rounded-xl border border-slate-800 space-y-2">';
-      html += '<span class="font-bold text-cyan-400 block pb-1 border-b border-slate-800">Görünen Donanım Kartları</span>';
+      html += `<span class="font-bold text-cyan-400 block pb-1 border-b border-slate-800">${isEn ? 'Visible Hardware Cards' : 'Görünen Donanım Kartları'}</span>`;
       cards.forEach(c => {
         const el = document.getElementById(c.id);
-        const isVisible = el ? el.style.display !== 'none' : true;
+        const isVisible = el ? !el.classList.contains('card-hidden') : true;
         html += `
           <label class="flex items-center justify-between p-2 rounded-lg bg-slate-800/60 hover:bg-slate-800 cursor-pointer">
             <span class="text-xs text-white font-medium">${c.name}</span>
@@ -3723,8 +4028,19 @@
     function toggleCardVisibility(cardId, isVisible) {
       const card = document.getElementById(cardId);
       if (card) {
-        card.style.display = isVisible ? 'flex' : 'none';
-        showToast(isVisible ? 'Kart görünür yapıldı ✓' : 'Kart gizlendi ✕');
+        card.classList.toggle('card-hidden', !isVisible);
+        if (isVisible) {
+          card.removeAttribute('data-user-hidden');
+          card.setAttribute('data-user-shown', '1');
+        } else {
+          card.setAttribute('data-user-hidden', '1');
+          card.removeAttribute('data-user-shown');
+        }
+        rebalanceDashboardGrid();
+        persistStandardLayoutToStorage();
+        showToast(window.currentLang === 'en'
+          ? (isVisible ? 'Card shown ✓' : 'Card hidden ✕')
+          : (isVisible ? 'Kart görünür yapıldı ✓' : 'Kart gizlendi ✕'));
       }
     }
 
@@ -3732,6 +4048,7 @@
     const DEFAULT_SLOT_SENSOR_MAP = {
       'cpu-1': 'cpu:cpu_temp', 'cpu-2': 'cpu:cpu_usage', 'cpu-3': 'cpu:cpu_clock', 'cpu-4': 'cpu:cpu_vcache', 'cpu-5': 'cpu:cpu_hot_core', 'cpu-6': 'cpu:cpu_power',
       'gpu-1': 'gpu:gpu_temp', 'gpu-2': 'gpu:gpu_usage', 'gpu-3': 'gpu:gpu_clock', 'gpu-4': 'gpu:gpu_vram_used', 'gpu-5': 'gpu:gpu_hotspot', 'gpu-6': 'gpu:gpu_power',
+      'igpu-1': 'igpu:igpu_temp', 'igpu-2': 'igpu:igpu_usage', 'igpu-3': 'igpu:igpu_clock', 'igpu-4': 'igpu:igpu_vram_used', 'igpu-5': 'igpu:igpu_power',
       'ram-1': 'ram:ram_temp', 'ram-2': 'ram:ram_usage', 'ram-3': 'ram:ram_used', 'ram-4': 'ram:ram_free', 'ram-5': 'ram:ram_freq', 'ram-6': 'ram:ram_vdd',
       'cooler-1': 'cooling:cool_pump_rpm', 'cooler-2': 'cooling:cool_rad_rpm', 'cooler-3': 'cooling:cool_intake_rpm', 'cooler-4': 'cooling:cool_exhaust_rpm',
       'storage-1-1': 'storage:nvme1_temp', 'storage-1-2': 'storage:nvme1_usage', 'storage-1-3': 'storage:nvme1_read', 'storage-1-4': 'storage:nvme1_write', 'storage-1-5': 'storage:nvme1_health', 'storage-1-6': 'storage:nvme1_free',
@@ -4078,9 +4395,30 @@
           } else {
             container.insertBefore(draggedCard, targetCard);
           }
-          showToast('Kart sırası güncellendi ✓');
+          rebalanceDashboardGrid();
+          persistStandardLayoutToStorage();
+          showToast(window.currentLang === 'en' ? 'Card order updated ✓' : 'Kart sırası güncellendi ✓');
         }
       });
+
+      container.addEventListener('click', (e) => {
+        if (!e.altKey) return;
+        const card = e.target.closest('.card-item');
+        if (!card) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const cur = card.dataset.cardSpan || 'auto';
+        const nextMode = cur === 'auto' ? '2' : (cur === '2' ? '3' : 'auto');
+        setCardFlex(card.id, nextMode, null, true);
+
+        const label = nextMode === 'auto'
+          ? (window.currentLang === 'en' ? 'Auto' : 'Otomatik')
+          : `${nextMode}x`;
+        const titleEl = card.querySelector('h2');
+        const cardTitle = titleEl ? titleEl.innerText : card.id;
+        showToast(`${cardTitle} → ${label} ✓`);
+      }, true);
 
       setupSlotDragAndDrop();
     }
@@ -4159,43 +4497,53 @@
       if (!isCustomOverride && slot.hasAttribute('data-custom-sensor-id')) return;
 
       const resolvedSensorId = sensorId || slot.getAttribute('data-custom-sensor-id') || slotId;
-      const effPct = computeEffectivePct(resolvedSensorId, val, pct);
+      const isMissing = (val === '—' || val === '--' || val === null || val === undefined || val === '');
+      const effPct = isMissing ? 0 : computeEffectivePct(resolvedSensorId, val, pct);
       const grade = getMetricColorGrade(resolvedSensorId, val, unit, effPct, null);
-      const barPct = effPct !== null ? Math.max(0, Math.min(100, effPct)) : 0;
+      const barPct = (!isMissing && effPct !== null) ? Math.max(0, Math.min(100, effPct)) : 0;
 
       const paths = slot.querySelectorAll('svg path');
       const isGaugeSlot = paths && paths.length > 1;
       const fontMono = slot.querySelector('.font-mono');
 
       if (fontMono && val !== undefined && val !== null) {
-        if (isGaugeSlot) {
-          const gaugeMode = slot.getAttribute('data-gauge-display') || 'standard';
-          fontMono.innerHTML = formatGaugeCenterHtml(resolvedSensorId, val, unit, effPct, gaugeMode, 'standard', 28);
-        } else if (unit === '°C') {
-          fontMono.innerHTML = `${val}<span class="text-[9px] text-slate-400 ml-0.5">°C</span>`;
-        } else if (unit === '%') {
-          const numVal = parseFloat(val);
-          const safeVal = !isNaN(numVal) ? Math.min(100, Math.max(0, Math.round(numVal))) : val;
-          fontMono.innerText = `%${safeVal}`;
-        } else if (unit === 'RPM') {
-          // Fan/Pompa RPM: Max değer tanımlıysa (%...) göster, tanımsızsa sadece RPM göster
-          fontMono.innerText = effPct !== null
-            ? `${val} RPM (%${Math.round(effPct)})`
-            : `${val} RPM`;
-        } else if (unit) {
-          fontMono.innerText = `${val} ${unit}`;
+        if (isMissing) {
+          fontMono.innerText = '—';
+          fontMono.style.setProperty('color', '#64748b', 'important');
         } else {
-          fontMono.innerText = val;
+          let displayVal = val;
+          if (window.currentLang === 'en') {
+            if (displayVal === 'Kapalı') displayVal = 'Off';
+            else if (displayVal === 'Bağlı Değil') displayVal = 'Disconnected';
+          }
+          if (isGaugeSlot) {
+            const gaugeMode = slot.getAttribute('data-gauge-display') || 'standard';
+            fontMono.innerHTML = formatGaugeCenterHtml(resolvedSensorId, displayVal, unit, effPct, gaugeMode, 'standard', 28);
+          } else if (unit === '°C') {
+            fontMono.innerHTML = `${displayVal}<span class="text-[9px] text-slate-400 ml-0.5">°C</span>`;
+          } else if (unit === '%') {
+            const numVal = parseFloat(String(displayVal).replace(',', '.'));
+            const safeVal = !isNaN(numVal) ? Math.min(100, Math.max(0, Math.round(numVal))) : displayVal;
+            fontMono.innerText = `%${safeVal}`;
+          } else if (unit === 'RPM') {
+            fontMono.innerText = effPct !== null
+              ? `${displayVal} RPM (%${Math.round(effPct)})`
+              : `${displayVal} RPM`;
+          } else if (unit) {
+            fontMono.innerText = `${displayVal} ${unit}`;
+          } else {
+            fontMono.innerText = displayVal;
+          }
+          fontMono.style.setProperty('color', grade.hex, 'important');
         }
-        fontMono.style.setProperty('color', grade.hex, 'important');
       }
 
       // Kadran / Dairesel Halka SVG (4 kademeli renk)
       if (isGaugeSlot) {
         paths[1].setAttribute('stroke-dasharray', `${barPct}, 100`);
-        paths[1].setAttribute('stroke', grade.hex);
-        paths[1].style.setProperty('stroke', grade.hex, 'important');
-        paths[1].style.setProperty('color', grade.hex, 'important');
+        paths[1].setAttribute('stroke', isMissing ? '#334155' : grade.hex);
+        paths[1].style.setProperty('stroke', isMissing ? '#334155' : grade.hex, 'important');
+        paths[1].style.setProperty('color', isMissing ? '#334155' : grade.hex, 'important');
         paths[1].style.opacity = barPct <= 0.5 ? '0.18' : '1';
       }
 
@@ -4209,8 +4557,9 @@
       // Durum Noktası (Soğutma, Anakart Sıcaklık/Voltaj vb.)
       const dot = slot.querySelector('.slot-status-dot');
       if (dot) {
-        dot.style.setProperty('background-color', grade.hex, 'important');
-        dot.style.boxShadow = `0 0 8px ${grade.glow}`;
+        const dotColor = isMissing ? '#475569' : grade.hex;
+        dot.style.setProperty('background-color', dotColor, 'important');
+        dot.style.boxShadow = isMissing ? 'none' : `0 0 8px ${grade.glow}`;
       }
     }
 
@@ -4252,6 +4601,7 @@
       const headerMap = {
         'hw_cpu_name': 'card-header-cpu',
         'hw_gpu_name': 'card-header-gpu',
+        'hw_igpu_name': 'card-header-igpu',
         'hw_ram_name': 'card-header-ram',
         'hw_cooler_name': 'card-header-cooler',
         'hw_mb_name': 'card-header-mb',
@@ -4271,11 +4621,45 @@
           }
         }
       }
-      if (getVal('hw_cpu_name')) SENSOR_CATALOG.cpu.title = `İşlemci (${getVal('hw_cpu_name')})`;
-      if (getVal('hw_gpu_name')) SENSOR_CATALOG.gpu.title = `Ekran Kartı (${getVal('hw_gpu_name')})`;
-      if (getVal('hw_ram_name')) SENSOR_CATALOG.ram.title = `Bellek (${getVal('hw_ram_name')})`;
-      if (getVal('hw_cooler_name')) SENSOR_CATALOG.cooling.title = `Soğutma & Fanlar (${getVal('hw_cooler_name')})`;
-      if (getVal('hw_mb_name')) SENSOR_CATALOG.motherboard.title = `Anakart & Sistem Gücü (${getVal('hw_mb_name')})`;
+      if (getVal('hw_cpu_name')) SENSOR_CATALOG.cpu.title = `${window.currentLang === 'en' ? 'Processor' : 'İşlemci'} (${getVal('hw_cpu_name')})`;
+      if (getVal('hw_gpu_name')) SENSOR_CATALOG.gpu.title = `${window.currentLang === 'en' ? 'Graphics Card' : 'Ekran Kartı'} (${getVal('hw_gpu_name')})`;
+      if (getVal('hw_igpu_name')) SENSOR_CATALOG.igpu.title = `${window.currentLang === 'en' ? 'Integrated GPU' : 'Dahili GPU'} (${getVal('hw_igpu_name')})`;
+      if (getVal('hw_ram_name')) SENSOR_CATALOG.ram.title = `${window.currentLang === 'en' ? 'Memory' : 'Bellek'} (${getVal('hw_ram_name')})`;
+      if (getVal('hw_cooler_name')) SENSOR_CATALOG.cooling.title = `${window.currentLang === 'en' ? 'Cooling & Fans' : 'Soğutma & Fanlar'} (${getVal('hw_cooler_name')})`;
+      if (getVal('hw_mb_name')) SENSOR_CATALOG.motherboard.title = `${window.currentLang === 'en' ? 'Motherboard & Power' : 'Anakart & Sistem Gücü'} (${getVal('hw_mb_name')})`;
+
+      // Auto-show/hide hardware cards based on real telemetry availability (respecting manual overrides)
+      let gridVisibilityChanged = false;
+      function syncAutoCardVisibility(cardId, isAvailable) {
+        const el = document.getElementById(cardId);
+        if (!el) return;
+        if (el.hasAttribute('data-user-hidden') || el.hasAttribute('data-user-shown')) return;
+        const shouldHide = !isAvailable;
+        if (el.classList.contains('card-hidden') !== shouldHide) {
+          el.classList.toggle('card-hidden', shouldHide);
+          gridVisibilityChanged = true;
+        }
+      }
+
+      syncAutoCardVisibility('card-igpu', getVal('igpu_present') === '1');
+      syncAutoCardVisibility('card-storage-2', getVal('disk2_present') !== '0');
+      if (getVal('cooler_has_data') !== null) {
+        syncAutoCardVisibility('card-cooler', getVal('cooler_has_data') === '1');
+      }
+      if (getVal('mb_temps_has_data') !== null) {
+        syncAutoCardVisibility('card-mb-temps', getVal('mb_temps_has_data') === '1');
+      }
+      if (getVal('mb_voltages_has_data') !== null) {
+        syncAutoCardVisibility('card-mb-voltages', getVal('mb_voltages_has_data') === '1');
+      }
+      if (gridVisibilityChanged) {
+        rebalanceDashboardGrid();
+      }
+
+      const pawnIoVal = getVal('driver_pawnio_installed');
+      if (pawnIoVal === '0' || pawnIoVal === '1') {
+        syncPawnIoBanner(pawnIoVal === '1');
+      }
 
       // CPU
       const cpuTemp = getVal('cpu_temp');
@@ -4293,17 +4677,29 @@
 
       // GPU
       const gpuTemp = getVal('gpu_temp');
-      if (gpuTemp !== null) updateSlot('slot-gpu-1', gpuTemp, '°C', getPct('gpu_temp'), false, 'gpu_temp');
+      if (gpuTemp !== null) updateSlot('slot-gpu-1', gpuTemp, getUnit('gpu_temp'), getPct('gpu_temp'), false, 'gpu_temp');
       const gpuUsage = getVal('gpu_usage');
-      if (gpuUsage !== null) updateSlot('slot-gpu-2', gpuUsage, '%', getPct('gpu_usage'), false, 'gpu_usage');
+      if (gpuUsage !== null) updateSlot('slot-gpu-2', gpuUsage, getUnit('gpu_usage'), getPct('gpu_usage'), false, 'gpu_usage');
       const gpuClock = getVal('gpu_clock');
-      if (gpuClock !== null) updateSlot('slot-gpu-3', gpuClock, 'MHz', getPct('gpu_clock'), false, 'gpu_clock');
+      if (gpuClock !== null) updateSlot('slot-gpu-3', gpuClock, getUnit('gpu_clock'), getPct('gpu_clock'), false, 'gpu_clock');
       const gpuVram = getVal('gpu_vram_used');
-      if (gpuVram !== null) updateSlot('slot-gpu-4', gpuVram, 'GB', getPct('gpu_vram_used'), false, 'gpu_vram_used');
+      if (gpuVram !== null) updateSlot('slot-gpu-4', gpuVram, getUnit('gpu_vram_used'), getPct('gpu_vram_used'), false, 'gpu_vram_used');
       const gpuHotspot = getVal('gpu_hotspot');
-      if (gpuHotspot !== null) updateSlot('slot-gpu-5', gpuHotspot, '°C', getPct('gpu_hotspot'), false, 'gpu_hotspot');
+      if (gpuHotspot !== null) updateSlot('slot-gpu-5', gpuHotspot, getUnit('gpu_hotspot'), getPct('gpu_hotspot'), false, 'gpu_hotspot');
       const gpuPower = getVal('gpu_power');
-      if (gpuPower !== null) updateSlot('slot-gpu-6', gpuPower, 'W', getPct('gpu_power'), false, 'gpu_power');
+      if (gpuPower !== null) updateSlot('slot-gpu-6', gpuPower, getUnit('gpu_power'), getPct('gpu_power'), false, 'gpu_power');
+
+      // iGPU
+      const igpuTemp = getVal('igpu_temp');
+      if (igpuTemp !== null) updateSlot('slot-igpu-1', igpuTemp, getUnit('igpu_temp'), getPct('igpu_temp'), false, 'igpu_temp');
+      const igpuUsage = getVal('igpu_usage');
+      if (igpuUsage !== null) updateSlot('slot-igpu-2', igpuUsage, getUnit('igpu_usage'), getPct('igpu_usage'), false, 'igpu_usage');
+      const igpuClock = getVal('igpu_clock');
+      if (igpuClock !== null) updateSlot('slot-igpu-3', igpuClock, getUnit('igpu_clock'), getPct('igpu_clock'), false, 'igpu_clock');
+      const igpuVram = getVal('igpu_vram_used');
+      if (igpuVram !== null) updateSlot('slot-igpu-4', igpuVram, getUnit('igpu_vram_used'), getPct('igpu_vram_used'), false, 'igpu_vram_used');
+      const igpuPower = getVal('igpu_power');
+      if (igpuPower !== null) updateSlot('slot-igpu-5', igpuPower, getUnit('igpu_power'), getPct('igpu_power'), false, 'igpu_power');
 
       // RAM
       const ramTemp = getVal('ram_temp');
@@ -4486,6 +4882,7 @@
 
       updateHudContainer(document);
       updateFooterLiveStatus(telemetryMap, getVal);
+      updateSparklinesFromTelemetry(getVal);
 
       for (const [dashId, popWin] of Object.entries(activePopoutWindows)) {
         try {
@@ -4498,6 +4895,350 @@
           delete activePopoutWindows[dashId];
         }
       }
+    };
+
+    window.currentLang = localStorage.getItem('corepulse_lang') === 'en' ? 'en' : 'tr';
+    const SPARK_HISTORY = {};
+    const SPARK_MAX_POINTS = 60;
+
+    function recordSparkValue(key, rawVal) {
+      const n = parseMetricNumber(rawVal);
+      if (isNaN(n)) return;
+      if (!SPARK_HISTORY[key]) SPARK_HISTORY[key] = [];
+      SPARK_HISTORY[key].push(n);
+      if (SPARK_HISTORY[key].length > SPARK_MAX_POINTS) {
+        SPARK_HISTORY[key].shift();
+      }
+      renderSparklineSvg(key);
+    }
+
+    function renderSparklineSvg(key) {
+      const svg = document.getElementById(`spark-${key}`);
+      if (!svg) return;
+      const poly = svg.querySelector('polyline');
+      if (!poly) return;
+      const arr = SPARK_HISTORY[key];
+      if (!arr || arr.length === 0) {
+        poly.setAttribute('points', '');
+        return;
+      }
+
+      const w = 120;
+      const h = 20;
+      const pad = 2;
+      const isPercent = key.endsWith('_usage');
+      const minV = isPercent ? 0 : 0;
+      let maxV = isPercent ? 100 : Math.max(1, ...arr) * 1.15;
+      if (maxV <= minV) maxV = minV + 1;
+
+      if (arr.length === 1) {
+        const y = h - pad - ((arr[0] - minV) / (maxV - minV)) * (h - pad * 2);
+        poly.setAttribute('points', `0,${y.toFixed(1)} ${w},${y.toFixed(1)}`);
+        return;
+      }
+
+      const pts = arr.map((v, idx) => {
+        const x = (idx / (arr.length - 1)) * w;
+        const clamped = Math.max(minV, Math.min(maxV, v));
+        const y = h - pad - ((clamped - minV) / (maxV - minV)) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      poly.setAttribute('points', pts.join(' '));
+    }
+
+    function updateSparklinesFromTelemetry(getVal) {
+      ['cpu_usage', 'gpu_usage', 'igpu_usage', 'ram_usage', 'eth_down', 'wifi_down'].forEach(k => {
+        const v = getVal(k);
+        if (v !== null && v !== '—') recordSparkValue(k, v);
+      });
+    }
+
+    window.applyTelemetryHistory = function(historyObj) {
+      if (!historyObj) return;
+      for (const [k, arr] of Object.entries(historyObj)) {
+        if (Array.isArray(arr) && arr.length > 0) {
+          SPARK_HISTORY[k] = arr.slice(-SPARK_MAX_POINTS);
+          renderSparklineSvg(k);
+        }
+      }
+    };
+
+    const I18N_UI = {
+      tr: {
+        lockLocked: 'Kilitli',
+        lockUnlocked: 'Düzenle',
+        save: 'Kaydet',
+        cancel: 'Vazgeç',
+        viewStd: 'Standart',
+        viewCustom: 'Özel Dashboard\'lar',
+        customize: 'Özelleştir',
+        catCpu: 'İşlemci',
+        catGpu: 'Ekran Kartı',
+        catIgpu: 'Dahili GPU (iGPU)',
+        catRam: 'Bellek',
+        catCooler: 'Soğutma & Fanlar',
+        catMbTemps: 'Anakart Sıcaklıkları',
+        catMbVolt: 'Anakart Voltajları & Güç',
+        catSto1: 'Depolama 1',
+        catSto2: 'Depolama 2',
+        catLan: 'Ağ: Ethernet',
+        catWifi: 'Ağ: Wi-Fi',
+        sparkLoad: 'Yük Trendi',
+        sparkRam: 'RAM Trendi',
+        sparkLan: 'LAN Hız',
+        sparkWifi: 'Wi-Fi Hız',
+        addMetric: 'Metrik Ekle',
+        widthLabel: 'Genişlik:',
+        widthDef: 'Varsayılan',
+        tabCpu: '🖥️ İşlemci',
+        tabGpu: '🎮 Ekran Kartı',
+        tabIgpu: '🧩 iGPU',
+        tabRam: '⚡ Bellek',
+        tabStorage: '💾 Depolama',
+        tabCooling: '🌀 Soğutma',
+        tabNetwork: '🌐 Ağ',
+        tabMb: '🌡️ Anakart',
+        tabCards: '🗂️ Kartları Aç/Kapa',
+        modalCatalogTitle: 'Sistem Sensör Havuzu & Donanım Kataloğu',
+        modalCatalogSub: 'LibreHardwareMonitor & Çip Sürücüsü Sensörleri',
+        okBtn: 'Tamam',
+        pawnTitle: 'Gelişmiş Donanım Sensörleri Devre Dışı:',
+        pawnDesc: 'CPU sıcaklığı, fan devirleri, anakart sıcaklıkları ve voltaj sensörleri için imzalı PawnIO sürücüsü gereklidir.',
+        pawnInstall: 'Sürücüyü Kur',
+        pawnInstalling: 'Kuruluyor...'
+      },
+      en: {
+        lockLocked: 'Locked',
+        lockUnlocked: 'Editing',
+        save: 'Save',
+        cancel: 'Cancel',
+        viewStd: 'Standard',
+        viewCustom: 'Custom Dashboards',
+        customize: 'Customize',
+        catCpu: 'Processor',
+        catGpu: 'Graphics Card',
+        catIgpu: 'Integrated GPU (iGPU)',
+        catRam: 'Memory',
+        catCooler: 'Cooling & Fans',
+        catMbTemps: 'Motherboard Temps',
+        catMbVolt: 'Motherboard Voltages & Power',
+        catSto1: 'Storage 1',
+        catSto2: 'Storage 2',
+        catLan: 'Network: Ethernet',
+        catWifi: 'Network: Wi-Fi',
+        sparkLoad: 'Load Trend',
+        sparkRam: 'RAM Trend',
+        sparkLan: 'LAN Rate',
+        sparkWifi: 'Wi-Fi Rate',
+        addMetric: 'Add Metric',
+        widthLabel: 'Width:',
+        widthDef: 'Default',
+        tabCpu: '🖥️ CPU',
+        tabGpu: '🎮 GPU',
+        tabIgpu: '🧩 iGPU',
+        tabRam: '⚡ Memory',
+        tabStorage: '💾 Storage',
+        tabCooling: '🌀 Cooling',
+        tabNetwork: '🌐 Network',
+        tabMb: '🌡️ Motherboard',
+        tabCards: '🗂️ Show/Hide Cards',
+        modalCatalogTitle: 'System Sensor Pool & Hardware Catalog',
+        modalCatalogSub: 'LibreHardwareMonitor & Native Driver Telemetry',
+        okBtn: 'Done',
+        pawnTitle: 'Advanced Hardware Sensors Unavailable:',
+        pawnDesc: 'CPU temperature, fan RPMs, motherboard temps, and voltages require the signed PawnIO driver.',
+        pawnInstall: 'Install Driver',
+        pawnInstalling: 'Installing...'
+      }
+    };
+
+    const SLOT_LABEL_EN = {
+      'CPU Sıcaklık': 'CPU Temp',
+      'CPU Kullanım': 'CPU Usage',
+      'Frekans': 'Frequency',
+      '3D V-Cache Kullanımı': 'L3 / V-Cache',
+      'En Sıcak Çekirdek': 'Hottest Core',
+      'Güç Tüketimi': 'Power Draw',
+      'GPU Sıcaklık': 'GPU Temp',
+      'GPU Kullanım': 'GPU Usage',
+      'VRAM Kullanımı': 'VRAM Usage',
+      'Hotspot Sıcaklığı': 'Hotspot Temp',
+      'iGPU Sıcaklık': 'iGPU Temp',
+      'iGPU Kullanım': 'iGPU Usage',
+      'RAM Sıcaklık': 'RAM Temp',
+      'RAM Kullanım': 'RAM Usage',
+      'Kullanılan Bellek': 'Used Memory',
+      'Boş Bellek': 'Available Memory',
+      'Bellek Frekansı': 'Memory Speed',
+      'Pagefile Kullanımı': 'Commit Memory',
+      'Disk 1 Sıcaklık': 'Drive 1 Temp',
+      'Disk 1 Kullanım': 'Drive 1 Usage',
+      'Disk 2 Sıcaklık': 'Drive 2 Temp',
+      'Disk 2 Kullanım': 'Drive 2 Usage',
+      'Okuma': 'Read',
+      'Yazma': 'Write',
+      'Sürücü Sağlığı': 'Drive Health',
+      'Kalan Alan': 'Free Space',
+      'LAN İndirme': 'LAN Download',
+      'LAN Yükleme': 'LAN Upload',
+      'Wi-Fi İndirme': 'Wi-Fi Download',
+      'Wi-Fi Yükleme': 'Wi-Fi Upload',
+      'Gecikme (DNS)': 'Latency (DNS)',
+      'Paket İletimi': 'Packet Rate',
+      'Paket Kaybı': 'Packet Loss',
+      'Sinyal Gücü': 'Signal Quality',
+      'Bağlantı Kapasitesi': 'Link Speed',
+      'Yonga Seti (Chipset)': 'Chipset',
+      'PCIe Yuvası': 'PCIe Slot',
+      'Sistem (PCB)': 'System (PCB)',
+      'Toplam Sistem Gücü': 'Total System Power'
+    };
+
+    const SLOT_LABEL_TR = Object.fromEntries(Object.entries(SLOT_LABEL_EN).map(([k, v]) => [v, k]));
+
+    window.applyLanguage = function(lang) {
+      const l = lang === 'en' ? 'en' : 'tr';
+      window.currentLang = l;
+      localStorage.setItem('corepulse_lang', l);
+      const t = I18N_UI[l];
+
+      const langLbl = document.getElementById('lang-toggle-label');
+      if (langLbl) langLbl.innerText = l.toUpperCase();
+
+      const lockLbl = document.getElementById('global-lock-label');
+      if (lockLbl) lockLbl.innerText = isGlobalLocked ? t.lockLocked : t.lockUnlocked;
+
+      const custLbl = document.getElementById('customize-app-label');
+      if (custLbl) custLbl.innerText = t.customize;
+
+      const viewLbl = document.getElementById('view-toggle-label');
+      const stdView = document.getElementById('standard-view');
+      const isStdVisible = !stdView || stdView.style.display !== 'none';
+      if (viewLbl) viewLbl.innerText = isStdVisible ? t.viewStd : t.viewCustom;
+
+      const cardCategoryMap = {
+        'card-cpu': t.catCpu,
+        'card-gpu': t.catGpu,
+        'card-igpu': t.catIgpu,
+        'card-ram': t.catRam,
+        'card-cooler': t.catCooler,
+        'card-mb-temps': t.catMbTemps,
+        'card-mb-voltages': t.catMbVolt,
+        'card-storage-1': t.catSto1,
+        'card-storage-2': t.catSto2,
+        'card-net-lan': t.catLan,
+        'card-net-wifi': t.catWifi
+      };
+      for (const [cardId, catText] of Object.entries(cardCategoryMap)) {
+        const span = document.querySelector(`#${cardId} span.uppercase.text-cyan-400`);
+        if (span) span.innerText = catText;
+      }
+
+      document.querySelectorAll('[data-i18n-spark]').forEach(el => {
+        const k = el.getAttribute('data-i18n-spark');
+        if (k === 'ram_usage') el.innerText = t.sparkRam;
+        else if (k === 'eth_down') el.innerText = t.sparkLan;
+        else if (k === 'wifi_down') el.innerText = t.sparkWifi;
+        else el.innerText = t.sparkLoad;
+      });
+
+      const dict = l === 'en' ? SLOT_LABEL_EN : SLOT_LABEL_TR;
+      document.querySelectorAll('.metric-slot').forEach(slot => {
+        slot.querySelectorAll('span').forEach(sp => {
+          const cur = sp.innerText.trim();
+          if (dict[cur]) sp.innerText = dict[cur];
+        });
+      });
+
+      const tabMap = {
+        'tab-cat-cpu': t.tabCpu,
+        'tab-cat-gpu': t.tabGpu,
+        'tab-cat-igpu': t.tabIgpu,
+        'tab-cat-ram': t.tabRam,
+        'tab-cat-storage': t.tabStorage,
+        'tab-cat-cooling': t.tabCooling,
+        'tab-cat-network': t.tabNetwork,
+        'tab-cat-motherboard': t.tabMb,
+        'tab-cat-cards_toggle': t.tabCards
+      };
+      for (const [id, text] of Object.entries(tabMap)) {
+        const el = document.getElementById(id);
+        if (el) el.innerText = text;
+      }
+
+      const modalH3 = document.querySelector('#global-settings-modal h3');
+      if (modalH3) modalH3.innerText = t.modalCatalogTitle;
+
+      document.querySelectorAll('.card-add-metric-bar button span:last-child').forEach(s => { s.innerText = t.addMetric; });
+      document.querySelectorAll('.card-resize-bar > span:first-child').forEach(s => { s.innerText = t.widthLabel; });
+      document.querySelectorAll('.card-resize-bar button:first-child').forEach(b => { b.innerText = t.widthDef; });
+
+      const pawnTitleEl = document.getElementById('pawnio-banner-title');
+      const pawnDescEl = document.getElementById('pawnio-banner-desc');
+      const pawnBtnEl = document.getElementById('btn-install-pawnio-text');
+      if (pawnTitleEl) pawnTitleEl.innerText = t.pawnTitle;
+      if (pawnDescEl) pawnDescEl.innerText = t.pawnDesc;
+      if (pawnBtnEl && !pawnIsInstalling) pawnBtnEl.innerText = t.pawnInstall;
+
+      if (window.lastLiveTelemetryMap) {
+        window.applyLiveTelemetry(window.lastLiveTelemetryMap);
+      }
+    };
+
+    let pawnIoBannerDismissed = false;
+    let pawnIsInstalling = false;
+
+    function syncPawnIoBanner(isInstalled) {
+      const banner = document.getElementById('pawnio-banner');
+      if (!banner) return;
+      if (isInstalled || pawnIoBannerDismissed) {
+        banner.classList.add('hidden');
+      } else {
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function dismissPawnIoBanner() {
+      pawnIoBannerDismissed = true;
+      const banner = document.getElementById('pawnio-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function triggerPawnIoInstall() {
+      if (pawnIsInstalling) return;
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage({ action: 'installPawnIo' });
+      }
+    }
+
+    window.setPawnIoInstallState = function(state, message) {
+      const btn = document.getElementById('btn-install-pawnio');
+      const txt = document.getElementById('btn-install-pawnio-text');
+      const t = I18N_UI[window.currentLang === 'en' ? 'en' : 'tr'];
+
+      if (state === 'installing') {
+        pawnIsInstalling = true;
+        if (btn) btn.disabled = true;
+        if (txt) txt.innerText = message || t.pawnInstalling;
+      } else if (state === 'done') {
+        pawnIsInstalling = false;
+        if (btn) btn.disabled = false;
+        if (txt) txt.innerText = t.pawnInstall;
+        syncPawnIoBanner(true);
+      } else {
+        pawnIsInstalling = false;
+        if (btn) btn.disabled = false;
+        if (txt) txt.innerText = t.pawnInstall;
+      }
+    };
+
+    window.toggleUiLanguage = function() {
+      const next = window.currentLang === 'en' ? 'tr' : 'en';
+      window.applyLanguage(next);
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage({ action: 'setLanguage', lang: next });
+      }
+      showToast(next === 'en' ? 'Language switched to English ✓' : 'Uygulama dili Türkçe olarak ayarlandı ✓');
     };
 
     let lastTelemetryTimestamp = 0;
@@ -4523,9 +5264,14 @@
 
     function updateFooterLiveStatus(telemetryMap, getVal) {
       lastTelemetryTimestamp = Date.now();
+      const isEn = window.currentLang === 'en';
       let activeSensors = 0;
       for (const k in telemetryMap) {
-        if (!k.startsWith('hw_')) activeSensors++;
+        if (!k.startsWith('hw_') && !k.endsWith('_present') && !k.endsWith('_has_data') && !k.startsWith('driver_')) {
+          const item = telemetryMap[k];
+          const v = item && (item.Value !== undefined ? item.Value : item.value);
+          if (v !== undefined && v !== null && v !== '—') activeSensors++;
+        }
       }
 
       const cpuTemp = parseMetricNumber(getVal('cpu_temp'));
@@ -4533,30 +5279,61 @@
       const cpuCrit = !isNaN(cpuTemp) && cpuTemp >= 85;
       const gpuCrit = !isNaN(gpuTemp) && gpuTemp >= 83;
       const isWarm = (!isNaN(cpuTemp) && cpuTemp >= 75) || (!isNaN(gpuTemp) && gpuTemp >= 75);
+      const sensorLabel = isEn ? 'Sensors' : 'Sensör';
 
       if (cpuCrit || gpuCrit) {
         const parts = [];
         if (cpuCrit) parts.push(`CPU ${Math.round(cpuTemp)}°C`);
         if (gpuCrit) parts.push(`GPU ${Math.round(gpuTemp)}°C`);
-        setFooterIndicator('#f43f5e', 'rgba(244,63,94,0.8)', `Yüksek Sıcaklık • ${parts.join(' / ')}`, '#fda4af');
+        setFooterIndicator('#f43f5e', 'rgba(244,63,94,0.8)', `${isEn ? 'High Temp' : 'Yüksek Sıcaklık'} • ${parts.join(' / ')}`, '#fda4af');
       } else if (isWarm) {
-        setFooterIndicator('#f59e0b', 'rgba(245,158,11,0.75)', `Yük Altında • ${activeSensors} Sensör`, '#fcd34d');
+        setFooterIndicator('#f59e0b', 'rgba(245,158,11,0.75)', `${isEn ? 'Under Load' : 'Yük Altında'} • ${activeSensors} ${sensorLabel}`, '#fcd34d');
       } else {
-        setFooterIndicator('#10b981', 'rgba(16,185,129,0.75)', `Canlı • ${activeSensors} Sensör`, '#94a3b8');
+        setFooterIndicator('#10b981', 'rgba(16,185,129,0.75)', `${isEn ? 'Live' : 'Canlı'} • ${activeSensors} ${sensorLabel}`, '#94a3b8');
       }
     }
 
     window.updateFooterMeta = function(meta) {
       if (!meta) return;
-      if (meta.version) {
-        const verEl = document.getElementById('footer-app-version');
-        if (verEl) verEl.textContent = meta.version;
+      if (meta.language && meta.language !== window.currentLang) {
+        window.applyLanguage(meta.language);
       }
+
+      if (typeof meta.pawnIoInstalled === 'boolean') {
+        syncPawnIoBanner(meta.pawnIoInstalled);
+      }
+
+      const verEl = document.getElementById('footer-app-version');
+      if (verEl) {
+        if (meta.version) verEl.textContent = meta.version;
+        const isEn = window.currentLang === 'en';
+        if (meta.updateStatus === 'updateAvailable') {
+          verEl.style.color = '#f87171';
+          verEl.style.fontWeight = '700';
+          verEl.title = isEn
+            ? `New version available (${meta.latestVersion || ''}) — Click to update`
+            : `Yeni sürüm mevcut (${meta.latestVersion || ''}) — Güncellemek için tıklayın`;
+        } else if (meta.updateStatus === 'upToDate') {
+          verEl.style.color = '#34d399';
+          verEl.style.fontWeight = '600';
+          verEl.title = isEn
+            ? 'Up to date — Click to check again'
+            : 'Uygulama güncel — Yeniden kontrol için tıklayın';
+        } else {
+          verEl.style.color = '#94a3b8';
+          verEl.style.fontWeight = '400';
+          verEl.title = isEn ? 'Check for updates' : 'Sürüm kontrolü yap';
+        }
+      }
+
       const sep = document.getElementById('footer-auto-ram-sep');
       const badge = document.getElementById('footer-auto-ram-badge');
       if (sep && badge && typeof meta.autoStandbyEnabled === 'boolean') {
+        const isEn = window.currentLang === 'en';
         if (meta.autoStandbyEnabled) {
-          badge.textContent = `Oto RAM <%${meta.autoStandbyThreshold || 5}`;
+          badge.textContent = isEn
+            ? `Auto RAM <${meta.autoStandbyThreshold || 5}%`
+            : `Oto RAM <%${meta.autoStandbyThreshold || 5}`;
           sep.classList.remove('hidden');
           badge.classList.remove('hidden');
         } else {
@@ -4568,7 +5345,8 @@
 
     setInterval(() => {
       if (lastTelemetryTimestamp > 0 && (Date.now() - lastTelemetryTimestamp) > 4500) {
-        setFooterIndicator('#f43f5e', 'rgba(244,63,94,0.8)', 'Telemetri bağlantısı kesildi', '#fda4af');
+        const msg = window.currentLang === 'en' ? 'Telemetry stream paused' : 'Telemetri bağlantısı kesildi';
+        setFooterIndicator('#f43f5e', 'rgba(244,63,94,0.8)', msg, '#fda4af');
       }
     }, 2000);
 
@@ -4589,7 +5367,25 @@
       setupDragAndDrop();
       captureLayoutSnapshot();
       selectSensorCategory('cpu');
-    if (window.chrome && window.chrome.webview) {
+      window.applyLanguage(window.currentLang || 'tr');
+      rebalanceDashboardGrid();
+
+      const stdView = document.getElementById('standard-view');
+      if (stdView && typeof ResizeObserver !== 'undefined') {
+        let rafPending = false;
+        const ro = new ResizeObserver(() => {
+          if (rafPending) return;
+          rafPending = true;
+          requestAnimationFrame(() => {
+            rafPending = false;
+            rebalanceDashboardGrid();
+          });
+        });
+        ro.observe(stdView);
+      }
+      window.addEventListener('resize', () => rebalanceDashboardGrid());
+
+      if (window.chrome && window.chrome.webview) {
         window.chrome.webview.postMessage({ action: 'ready' });
       }
     });
