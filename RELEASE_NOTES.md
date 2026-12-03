@@ -1,11 +1,11 @@
-# ⚡ CorePulse v1.3.1 - Authentic Telemetry, Responsive 12-Col Grid, PawnIO MSI & Fixes / Gerçek Telemetri, Duyarlı Grid, PawnIO MSI & İyileştirmeler
+# ⚡ CorePulse v1.3.2 - Fullscreen Bounds Fix, Clean Split Storage Headers & Sensor Audit / Tam Ekran Görev Çubuğu Düzeltmesi, Disk Başlıkları & Sensör Denetimi
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.3.1 Sürüm Notları:**  
-`v1.3.0` iyileştirmelerinin yanı sıra bu güncelleme; DDR5 RAM yüksek sıcaklık eşik sensörünün (`85 °C High Limit`) gerçek sıcaklıkla karışmasını önler, normal çalışma metriklerindeki gereksiz kırmızı renk uyarılarını düzeltir, manuel güncelleme denetimini yeniler ve imzalı PawnIO sürücüsünü doğrudan MSI paketinin içine dahil eder.
+**CorePulse v1.3.2 Sürüm Notları:**  
+Bu sürüm; tam ekran/ekranı kapla modunda pencerenin Windows görev çubuğu altında kalmasını düzeltir (`WM_GETMINMAXINFO`), Depolama kartlarında model adını solda sürücü harfini (`C:`, `D:`) sağda rozet olarak hizalar (NVMe firmware NUL/boşluk karakterlerini temizler), ayrıca CPU SoC voltajı, adlandırılmış anakart sıcaklıkları ve disk bazlı I/O sensörlerini baştan sona doğrular.
 
 #### ✨ Yeni Özellikler & Düzeltmeler:
 * **Dahili GitHub Güncelleyici & Renkli Sürüm Göstergesi:**
@@ -32,8 +32,8 @@
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.3.1 Release Notes:**  
-Includes all `v1.3.0` capabilities plus fixes for DDR5 SPD thermal threshold filtering (`85 °C High Limit`), calm non-warning color profiles for normal boost/cache/throughput metrics, forced live manual update refresh, and automated CI bundling of signed PawnIO into the MSI installer.
+**CorePulse v1.3.2 Release Notes:**  
+Fixes borderless maximized taskbar overlap (`WM_GETMINMAXINFO`), splits storage card headers into left-aligned clean model names with right-aligned drive badges (stripping NVMe NUL/control bytes), and refines CPU SoC voltage, named motherboard temperatures, and per-drive I/O accuracy on top of all `v1.3.1` improvements.
 
 #### ✨ New Features & Fixes:
 * **Built-in GitHub Updater & Color-Coded Version Badge:**
@@ -58,5 +58,5 @@ Includes all `v1.3.0` capabilities plus fixes for DDR5 SPD thermal threshold fil
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.3.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.3.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.3.2_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.3.2_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

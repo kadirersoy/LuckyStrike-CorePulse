@@ -31,11 +31,54 @@ public partial class MainWindow : Window
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool ChangeWindowMessageFilterEx(IntPtr hWnd, uint msg, uint action, IntPtr changeInfo);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr handle, uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
     private const int WM_NCLBUTTONDOWN = 0xA1;
     private const int HTCAPTION = 0x2;
+    private const int WM_GETMINMAXINFO = 0x0024;
     private const int WM_QUERYENDSESSION = 0x0011;
     private const int WM_ENDSESSION = 0x0016;
     private const uint MSGFLT_ALLOW = 1;
+    private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
     // ==================== FIELDS ====================
     public static void Log(string msg)
@@ -76,6 +119,11 @@ public partial class MainWindow : Window
         _autoStandbyCleaner.Configure(_appSettings.AutoStandbyCleanEnabled, _appSettings.AutoStandbyFreeThresholdPercent);
         WindowsStartupService.SyncWithSetting(_appSettings.StartWithWindows);
 
+        SourceInitialized += (_, _) =>
+        {
+            var helper = new WindowInteropHelper(this);
+            EnsureTrayAndHook(helper.Handle);
+        };
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
         StateChanged += MainWindow_StateChanged;
@@ -126,7 +174,7 @@ public partial class MainWindow : Window
     {
         if (WindowState == WindowState.Maximized)
         {
-            RootBorder.Padding = new Thickness(7);
+            RootBorder.Padding = new Thickness(0);
             RootBorder.BorderThickness = new Thickness(0);
         }
         else
@@ -294,8 +342,33 @@ public partial class MainWindow : Window
         });
     }
 
+    private static void HandleWmGetMinMaxInfo(IntPtr hwnd, IntPtr lParam)
+    {
+        if (hwnd == IntPtr.Zero || lParam == IntPtr.Zero) return;
+        IntPtr monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if (monitor == IntPtr.Zero) return;
+
+        var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref monitorInfo)) return;
+
+        var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+        RECT rcWork = monitorInfo.rcWork;
+        RECT rcMonitor = monitorInfo.rcMonitor;
+        mmi.ptMaxPosition.X = Math.Abs(rcWork.Left - rcMonitor.Left);
+        mmi.ptMaxPosition.Y = Math.Abs(rcWork.Top - rcMonitor.Top);
+        mmi.ptMaxSize.X = Math.Abs(rcWork.Right - rcWork.Left);
+        mmi.ptMaxSize.Y = Math.Abs(rcWork.Bottom - rcWork.Top);
+        Marshal.StructureToPtr(mmi, lParam, true);
+    }
+
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == WM_GETMINMAXINFO)
+        {
+            HandleWmGetMinMaxInfo(hwnd, lParam);
+            handled = true;
+            return IntPtr.Zero;
+        }
         if (_trayIcon != null && msg == NativeTrayIcon.WM_TRAYICON)
         {
             _trayIcon.HandleMessage(msg, lParam);
@@ -787,7 +860,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 1, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 2, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SendFooterMetaToWeb();
         }
@@ -802,7 +875,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 1, 0);
+        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 2, 0);
         string currentVerText = $"v{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
         bool isMsi = UpdateService.IsMsiInstalled();
 
@@ -1441,6 +1514,21 @@ public partial class MainWindow : Window
             {
                 _openPopoutCount = Math.Max(0, _openPopoutCount - 1);
                 UpdateMonitorRunningState();
+            };
+
+            popWin.SourceInitialized += (_, _) =>
+            {
+                var popHwnd = new WindowInteropHelper(popWin).Handle;
+                var popSource = HwndSource.FromHwnd(popHwnd);
+                popSource?.AddHook((IntPtr h, int msg, IntPtr wp, IntPtr lp, ref bool handled) =>
+                {
+                    if (msg == WM_GETMINMAXINFO)
+                    {
+                        HandleWmGetMinMaxInfo(h, lp);
+                        handled = true;
+                    }
+                    return IntPtr.Zero;
+                });
             };
 
             popWin.Show();

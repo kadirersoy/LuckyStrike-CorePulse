@@ -226,6 +226,8 @@ public class LiveHardwareMonitor : IDisposable
     private string _voltName = "Voltaj & Güç Hatları";
     private string _disk1Name = "Depolama Birimi 1";
     private string _disk2Name = "Depolama Birimi 2";
+    private string _disk1Drive = "";
+    private string _disk2Drive = "";
     private string _ethName = "Ethernet Adaptörü";
     private string _wifiName = "Wi-Fi Adaptörü";
     private int _detectedRamSpeedMts = 0;
@@ -542,6 +544,20 @@ public class LiveHardwareMonitor : IDisposable
                         if (s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) || snap.CpuPower < 0)
                             snap.CpuPower = val;
                     }
+                    else if (s.SensorType == SensorType.Voltage && val > 0.3f && val < 2.0f)
+                    {
+                        string vn = s.Name.ToLowerInvariant();
+                        if ((vn.Contains("soc") || vn.Contains("vsoc") || vn.Contains("vddcr_soc") || vn.Contains("nb/soc")) && snap.VoltSoc < 0)
+                        {
+                            snap.VoltSoc = val;
+                        }
+                        else if ((vn.Contains("core") || vn.Contains("vcore") || vn.Contains("svi")) &&
+                                 !vn.Contains("soc") &&
+                                 snap.VoltVcore < 0)
+                        {
+                            snap.VoltVcore = val;
+                        }
+                    }
                 }
             }
             else if (hw.HardwareType == HardwareType.GpuNvidia || hw.HardwareType == HardwareType.GpuAmd || hw.HardwareType == HardwareType.GpuIntel)
@@ -659,6 +675,7 @@ public class LiveHardwareMonitor : IDisposable
                     snap.VoltName = hw.Name;
                 }
 
+                var voltageCandidates = new List<(string Name, float Val)>();
                 foreach (var s in allSensors)
                 {
                     if (!s.Value.HasValue) continue;
@@ -674,19 +691,7 @@ public class LiveHardwareMonitor : IDisposable
                     }
                     else if (s.SensorType == SensorType.Voltage && val > 0.1f)
                     {
-                        string n = s.Name.ToLowerInvariant();
-                        if (n.Contains("+12v") || n == "12v" || (val > 11.2f && val < 12.8f && snap.Volt12v < 0))
-                            snap.Volt12v = val;
-                        else if (n.Contains("+5v") || n == "5v" || (val > 4.6f && val < 5.4f && snap.Volt5v < 0))
-                            snap.Volt5v = val;
-                        else if (n.Contains("3.3v") || n.Contains("3vcc") || (val > 3.1f && val < 3.55f && snap.Volt33v < 0))
-                            snap.Volt33v = val;
-                        else if (n.Contains("vcore") || (val > 0.65f && val < 1.55f && snap.VoltVcore < 0))
-                            snap.VoltVcore = val;
-                        else if (n.Contains("soc") || (val > 0.95f && val < 1.35f && snap.VoltSoc < 0))
-                            snap.VoltSoc = val;
-                        else if (n.Contains("dram") || n.Contains("vddq") || (val > 1.25f && val < 1.55f && snap.VoltDram < 0))
-                            snap.VoltDram = val;
+                        voltageCandidates.Add((s.Name, val));
                     }
                     else if (hw.HardwareType == HardwareType.Psu && s.SensorType == SensorType.Power && val > 1)
                     {
@@ -694,12 +699,69 @@ public class LiveHardwareMonitor : IDisposable
                             snap.PsuPower = val;
                     }
                 }
+
+                var consumedVoltIdx = new HashSet<int>();
+                // Pass 1: Named exact keyword matching so rails never steal from each other
+                for (int idx = 0; idx < voltageCandidates.Count; idx++)
+                {
+                    var (rawName, val) = voltageCandidates[idx];
+                    string n = rawName.ToLowerInvariant();
+                    if ((n.Contains("+12v") || n == "12v") && snap.Volt12v < 0)
+                    {
+                        snap.Volt12v = val;
+                        consumedVoltIdx.Add(idx);
+                    }
+                    else if ((n.Contains("+5v") || n == "5v") && snap.Volt5v < 0)
+                    {
+                        snap.Volt5v = val;
+                        consumedVoltIdx.Add(idx);
+                    }
+                    else if ((n.Contains("3.3v") || n.Contains("3vcc") || n.Contains("+3.3")) && snap.Volt33v < 0)
+                    {
+                        snap.Volt33v = val;
+                        consumedVoltIdx.Add(idx);
+                    }
+                    else if ((n.Contains("dram") || n.Contains("vddq") || n.Contains("vdimm") || n.Contains("ddr")) && snap.VoltDram < 0)
+                    {
+                        snap.VoltDram = val;
+                        consumedVoltIdx.Add(idx);
+                    }
+                    else if ((n.Contains("soc") || n.Contains("vsoc") || n.Contains("nb/soc") || n.Contains("vccsa") || n.Contains("system agent")) && snap.VoltSoc < 0)
+                    {
+                        snap.VoltSoc = val;
+                        consumedVoltIdx.Add(idx);
+                    }
+                    else if ((n.Contains("vcore") || n.Contains("cpu core")) && snap.VoltVcore < 0)
+                    {
+                        snap.VoltVcore = val;
+                        consumedVoltIdx.Add(idx);
+                    }
+                }
+
+                // Pass 2: Range fallback only for unconsumed sensors and unassigned rails
+                for (int idx = 0; idx < voltageCandidates.Count; idx++)
+                {
+                    if (consumedVoltIdx.Contains(idx)) continue;
+                    var (_, val) = voltageCandidates[idx];
+                    if (val > 11.2f && val < 12.8f && snap.Volt12v < 0)
+                        snap.Volt12v = val;
+                    else if (val > 4.6f && val < 5.4f && snap.Volt5v < 0)
+                        snap.Volt5v = val;
+                    else if (val > 3.1f && val < 3.55f && snap.Volt33v < 0)
+                        snap.Volt33v = val;
+                    else if (val > 1.25f && val < 1.55f && snap.VoltDram < 0)
+                        snap.VoltDram = val;
+                    else if (val > 0.65f && val < 1.55f && snap.VoltVcore < 0)
+                        snap.VoltVcore = val;
+                    else if (val > 0.95f && val < 1.35f && snap.VoltSoc < 0)
+                        snap.VoltSoc = val;
+                }
             }
             else if (hw.HardwareType == HardwareType.Storage)
             {
                 var st = new StorageReading
                 {
-                    Name = !string.IsNullOrWhiteSpace(hw.Name) ? hw.Name.Trim() : $"Disk {snap.Storages.Count + 1}"
+                    Name = !string.IsNullOrWhiteSpace(hw.Name) ? SanitizeHardwareName(hw.Name) : $"Disk {snap.Storages.Count + 1}"
                 };
 
                 foreach (var s in allSensors)
@@ -933,24 +995,26 @@ public class LiveHardwareMonitor : IDisposable
 
             var drv1 = drives.Count > 0 ? drives[0] : ((string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)?)null;
             var st1 = MatchStorageReading(drv1, lhmStorages, usedStorageReadings);
-            string d1Formatted = FormatDiskDisplayName(st1?.Name, drv1?.ModelName, drv1?.Root);
-            if (!string.IsNullOrEmpty(d1Formatted)) _disk1Name = d1Formatted;
+            string d1Model = FormatDiskDisplayName(st1?.Name, drv1?.ModelName, null);
+            if (!string.IsNullOrEmpty(d1Model)) _disk1Name = d1Model;
+            _disk1Drive = drv1.HasValue ? drv1.Value.Root.TrimEnd('\\') : "";
 
             var (drv1IoRead, drv1IoWrite) = drv1.HasValue ? ReadPerDriveThroughputMb(drv1.Value.Root) : (null, null);
-            float? drv1Read = st1 != null && st1.ReadMb >= 0 ? st1.ReadMb : (drv1IoRead ?? (totalDiskReadMb >= 0 ? totalDiskReadMb : null));
-            float? drv1Write = st1 != null && st1.WriteMb >= 0 ? st1.WriteMb : (drv1IoWrite ?? (totalDiskWriteMb >= 0 ? totalDiskWriteMb : null));
+            float? drv1Read = CombineThroughput(st1 != null && st1.ReadMb >= 0 ? st1.ReadMb : null, drv1IoRead ?? (totalDiskReadMb >= 0 ? totalDiskReadMb : null));
+            float? drv1Write = CombineThroughput(st1 != null && st1.WriteMb >= 0 ? st1.WriteMb : null, drv1IoWrite ?? (totalDiskWriteMb >= 0 ? totalDiskWriteMb : null));
             PopulateStorageEntries(dict, "nvme1", st1, drv1, drv1Read, drv1Write);
 
             var drv2 = drives.Count > 1 ? drives[1] : ((string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)?)null;
             var st2 = MatchStorageReading(drv2, lhmStorages, usedStorageReadings);
-            string d2Formatted = FormatDiskDisplayName(st2?.Name, drv2?.ModelName, drv2?.Root);
-            if (!string.IsNullOrEmpty(d2Formatted)) _disk2Name = d2Formatted;
+            string d2Model = FormatDiskDisplayName(st2?.Name, drv2?.ModelName, null);
+            if (!string.IsNullOrEmpty(d2Model)) _disk2Name = d2Model;
+            _disk2Drive = drv2.HasValue ? drv2.Value.Root.TrimEnd('\\') : "";
 
             bool hasSecondDrive = drv2.HasValue || st2 != null;
             dict["disk2_present"] = new SensorWebValue { Value = hasSecondDrive ? "1" : "0", Unit = "", Percent = hasSecondDrive ? 100 : 0 };
             var (drv2IoRead, drv2IoWrite) = drv2.HasValue ? ReadPerDriveThroughputMb(drv2.Value.Root) : (null, null);
-            float? drv2Read = st2 != null && st2.ReadMb >= 0 ? st2.ReadMb : drv2IoRead;
-            float? drv2Write = st2 != null && st2.WriteMb >= 0 ? st2.WriteMb : drv2IoWrite;
+            float? drv2Read = CombineThroughput(st2 != null && st2.ReadMb >= 0 ? st2.ReadMb : null, drv2IoRead);
+            float? drv2Write = CombineThroughput(st2 != null && st2.WriteMb >= 0 ? st2.WriteMb : null, drv2IoWrite);
             PopulateStorageEntries(dict, "nvme2", st2, drv2, drv2Read, drv2Write);
 
             // ==================== 7. NETWORK: ETHERNET ====================
@@ -989,17 +1053,23 @@ public class LiveHardwareMonitor : IDisposable
 
             // ==================== 9. MOTHERBOARD TEMPS, VOLTAGES & SYSTEM POWER ====================
             var mbTemps = lhm?.MbTemps ?? new List<(string Name, float Temp)>();
-            dict["mb_vrm_temp"] = mbTemps.Count > 0
-                ? new SensorWebValue { Value = Math.Round(mbTemps[0].Temp).ToString(), Unit = "°C", Percent = Math.Clamp(mbTemps[0].Temp, 0, 100) }
+            var usedMbTempIndices = new HashSet<int>();
+            float? vrmTemp = PickMotherboardTemp(mbTemps, usedMbTempIndices, "vrm", "mos");
+            float? chipsetTemp = PickMotherboardTemp(mbTemps, usedMbTempIndices, "pch", "chipset");
+            float? pcieTemp = PickMotherboardTemp(mbTemps, usedMbTempIndices, "pcie", "m2", "m.2");
+            float? boardTemp = PickMotherboardTemp(mbTemps, usedMbTempIndices, "system", "motherboard", "mainboard", "pcb");
+
+            dict["mb_vrm_temp"] = vrmTemp.HasValue
+                ? new SensorWebValue { Value = Math.Round(vrmTemp.Value).ToString(), Unit = "°C", Percent = Math.Clamp(vrmTemp.Value, 0, 100) }
                 : NotAvailable();
-            dict["mb_chipset_temp"] = mbTemps.Count > 1
-                ? new SensorWebValue { Value = Math.Round(mbTemps[1].Temp).ToString(), Unit = "°C", Percent = Math.Clamp(mbTemps[1].Temp, 0, 100) }
+            dict["mb_chipset_temp"] = chipsetTemp.HasValue
+                ? new SensorWebValue { Value = Math.Round(chipsetTemp.Value).ToString(), Unit = "°C", Percent = Math.Clamp(chipsetTemp.Value, 0, 100) }
                 : NotAvailable();
-            dict["mb_pcie_temp"] = mbTemps.Count > 2
-                ? new SensorWebValue { Value = Math.Round(mbTemps[2].Temp).ToString(), Unit = "°C", Percent = Math.Clamp(mbTemps[2].Temp, 0, 100) }
+            dict["mb_pcie_temp"] = pcieTemp.HasValue
+                ? new SensorWebValue { Value = Math.Round(pcieTemp.Value).ToString(), Unit = "°C", Percent = Math.Clamp(pcieTemp.Value, 0, 100) }
                 : NotAvailable();
-            dict["mb_board_temp"] = mbTemps.Count > 3
-                ? new SensorWebValue { Value = Math.Round(mbTemps[3].Temp).ToString(), Unit = "°C", Percent = Math.Clamp(mbTemps[3].Temp, 0, 100) }
+            dict["mb_board_temp"] = boardTemp.HasValue
+                ? new SensorWebValue { Value = Math.Round(boardTemp.Value).ToString(), Unit = "°C", Percent = Math.Clamp(boardTemp.Value, 0, 100) }
                 : NotAvailable();
 
             dict["volt_12v"] = lhm != null && lhm.Volt12v > 0
@@ -1049,7 +1119,9 @@ public class LiveHardwareMonitor : IDisposable
             dict["hw_mb_name"] = new SensorWebValue { Value = _mbName, Unit = "", Percent = 100 };
             dict["hw_volt_name"] = new SensorWebValue { Value = _voltName, Unit = "", Percent = 100 };
             dict["hw_disk1_name"] = new SensorWebValue { Value = _disk1Name, Unit = "", Percent = 100 };
+            dict["hw_disk1_drive"] = new SensorWebValue { Value = _disk1Drive, Unit = "", Percent = 100 };
             dict["hw_disk2_name"] = new SensorWebValue { Value = _disk2Name, Unit = "", Percent = 100 };
+            dict["hw_disk2_drive"] = new SensorWebValue { Value = _disk2Drive, Unit = "", Percent = 100 };
             dict["hw_eth_name"] = new SensorWebValue { Value = _ethName, Unit = "", Percent = 100 };
             dict["hw_wifi_name"] = new SensorWebValue { Value = _wifiName, Unit = "", Percent = 100 };
 
@@ -1077,10 +1149,69 @@ public class LiveHardwareMonitor : IDisposable
         }
     }
 
+    public static string SanitizeHardwareName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return string.Empty;
+
+        Span<char> buf = stackalloc char[raw.Length];
+        int len = 0;
+        foreach (char c in raw)
+        {
+            if (c < 32 || c == 127) continue;
+            buf[len++] = c == '\u00A0' ? ' ' : c;
+        }
+        if (len == 0)
+            return string.Empty;
+
+        string stripped = new string(buf[..len]);
+        return string.Join(" ", stripped.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static float? CombineThroughput(float? lhmMb, float? perfMb)
+    {
+        if (lhmMb.HasValue && perfMb.HasValue)
+            return Math.Max(lhmMb.Value, perfMb.Value);
+        return lhmMb ?? perfMb;
+    }
+
+    private static float? PickMotherboardTemp(List<(string Name, float Temp)> list, HashSet<int> used, params string[] keywords)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (used.Contains(i)) continue;
+            string n = list[i].Name;
+            foreach (string kw in keywords)
+            {
+                if (n.Contains(kw, StringComparison.OrdinalIgnoreCase))
+                {
+                    used.Add(i);
+                    return list[i].Temp;
+                }
+            }
+        }
+
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (used.Contains(i)) continue;
+            if (list[i].Name.Contains("CPU", StringComparison.OrdinalIgnoreCase)) continue;
+            used.Add(i);
+            return list[i].Temp;
+        }
+
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (used.Add(i))
+                return list[i].Temp;
+        }
+
+        return null;
+    }
+
     private static string FormatDiskDisplayName(string? lhmName, string? hardwareModel, string? driveRoot)
     {
         string raw = !string.IsNullOrWhiteSpace(lhmName) ? lhmName : (hardwareModel ?? string.Empty);
-        string clean = string.Join(" ", raw.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        string clean = SanitizeHardwareName(raw);
         if (string.IsNullOrWhiteSpace(clean))
             return string.Empty;
 
@@ -1810,12 +1941,13 @@ public class LiveHardwareMonitor : IDisposable
 
                 if (!string.IsNullOrWhiteSpace(vendor) && !string.IsNullOrWhiteSpace(product))
                 {
-                    return product.StartsWith(vendor, StringComparison.OrdinalIgnoreCase)
+                    string combined = product.StartsWith(vendor, StringComparison.OrdinalIgnoreCase)
                         ? product
-                        : $"{vendor} {product}".Trim();
+                        : $"{vendor} {product}";
+                    return SanitizeHardwareName(combined);
                 }
 
-                return !string.IsNullOrWhiteSpace(product) ? product : vendor;
+                return SanitizeHardwareName(!string.IsNullOrWhiteSpace(product) ? product : vendor);
             }
         }
         catch { }

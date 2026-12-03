@@ -1440,7 +1440,10 @@
                 <button onclick="openCardConfig('storage-1', 'Depolama 1')" class="text-slate-500 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Görünüm Ayarları">⚙️</button>
               </div>
             </div>
-            <h2 id="card-header-storage-1" onclick="editItemPrompt('Depolama 1 Adı', this.innerText, this)" class="text-sm font-bold text-white mt-0.5 truncate transition-colors" title="Depolama Birimi 1">Depolama Birimi 1</h2>
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <h2 id="card-header-storage-1" onclick="editItemPrompt('Depolama 1 Adı', this.innerText, this)" class="text-sm font-bold text-white truncate transition-colors min-w-0" title="Depolama Birimi 1">Depolama Birimi 1</h2>
+              <span id="card-drive-badge-1" class="px-1.5 py-0.5 rounded-md bg-slate-800/90 border border-slate-700 text-cyan-300 font-mono text-[11px] font-bold flex-shrink-0">C:</span>
+            </div>
           </div>
 
           <div id="slots-container-storage-1" class="flex-1 flex flex-col justify-between space-y-2">
@@ -1548,7 +1551,10 @@
                 <button onclick="openCardConfig('storage-2', 'Depolama 2')" class="text-slate-500 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Görünüm Ayarları">⚙️</button>
               </div>
             </div>
-            <h2 id="card-header-storage-2" onclick="editItemPrompt('Depolama 2 Adı', this.innerText, this)" class="text-sm font-bold text-white mt-0.5 truncate transition-colors" title="Depolama Birimi 2">Depolama Birimi 2</h2>
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <h2 id="card-header-storage-2" onclick="editItemPrompt('Depolama 2 Adı', this.innerText, this)" class="text-sm font-bold text-white truncate transition-colors min-w-0" title="Depolama Birimi 2">Depolama Birimi 2</h2>
+              <span id="card-drive-badge-2" class="px-1.5 py-0.5 rounded-md bg-slate-800/90 border border-slate-700 text-cyan-300 font-mono text-[11px] font-bold flex-shrink-0">D:</span>
+            </div>
           </div>
 
           <div id="slots-container-storage-2" class="flex-1 flex flex-col justify-between space-y-2">
@@ -1889,7 +1895,7 @@
       <span id="footer-auto-ram-badge" class="hidden font-mono" style="color:#22d3ee;font-size:10px;flex-shrink:0;">Oto RAM &lt;%5</span>
     </div>
     <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
-      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.3.1</button>
+      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.3.2</button>
       <span style="color:#334155;">•</span>
       <span>Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
     </div>
@@ -2433,7 +2439,7 @@
       try {
         captureLayoutSnapshot();
         if (layoutSnapshot) {
-          localStorage.setItem('corepulse_std_layout_v4', JSON.stringify(layoutSnapshot));
+          localStorage.setItem('corepulse_std_layout_v5', JSON.stringify(layoutSnapshot));
         }
       } catch(e) {}
     }
@@ -2441,7 +2447,8 @@
     function loadPersistedStandardLayout() {
       try {
         localStorage.removeItem('corepulse_std_layout_v3');
-        const saved = localStorage.getItem('corepulse_std_layout_v4');
+        localStorage.removeItem('corepulse_std_layout_v4');
+        const saved = localStorage.getItem('corepulse_std_layout_v5');
         if (!saved) {
           rebalanceDashboardGrid();
           return;
@@ -4623,6 +4630,26 @@
             el.innerText = hVal;
             el.title = hVal;
           }
+        }
+      }
+      const d1Badge = document.getElementById('card-drive-badge-1');
+      if (d1Badge) {
+        const d1 = getVal('hw_disk1_drive');
+        if (d1) {
+          d1Badge.innerText = d1;
+          d1Badge.classList.remove('hidden');
+        } else {
+          d1Badge.classList.add('hidden');
+        }
+      }
+      const d2Badge = document.getElementById('card-drive-badge-2');
+      if (d2Badge) {
+        const d2 = getVal('hw_disk2_drive');
+        if (d2) {
+          d2Badge.innerText = d2;
+          d2Badge.classList.remove('hidden');
+        } else {
+          d2Badge.classList.add('hidden');
         }
       }
       if (getVal('hw_cpu_name')) SENSOR_CATALOG.cpu.title = `${window.currentLang === 'en' ? 'Processor' : 'İşlemci'} (${getVal('hw_cpu_name')})`;
