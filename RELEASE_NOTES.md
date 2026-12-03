@@ -1,11 +1,11 @@
-# ⚡ CorePulse v1.3.2 - Fullscreen Bounds Fix, Clean Split Storage Headers & Sensor Audit / Tam Ekran Görev Çubuğu Düzeltmesi, Disk Başlıkları & Sensör Denetimi
+# ⚡ CorePulse v1.3.3 - Seamless Zero-Click MSI Auto-Upgrade / Uyarı Vermeyen Tek Tık Otomatik MSI Güncelleme
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.3.2 Sürüm Notları:**  
-Bu sürüm; tam ekran/ekranı kapla modunda pencerenin Windows görev çubuğu altında kalmasını düzeltir (`WM_GETMINMAXINFO`), Depolama kartlarında model adını solda sürücü harfini (`C:`, `D:`) sağda rozet olarak hizalar (NVMe firmware NUL/boşluk karakterlerini temizler), ayrıca CPU SoC voltajı, adlandırılmış anakart sıcaklıkları ve disk bazlı I/O sensörlerini baştan sona doğrular.
+**CorePulse v1.3.3 Sürüm Notları:**  
+Uygulama içi güncelleme tamamen sıfır tıklamalı hale getirildi: *"İndir ve Güncelle"* seçildiğinde CorePulse kendini temizce kapatır, katılımsız MSI güncellemesini (`/passive /norestart`) "uygulama açık" uyarısı vermeden uygular ve bittiğinde güncellenmiş pencereyi otomatik yeniden açar.
 
 #### ✨ Yeni Özellikler & Düzeltmeler:
 * **Dahili GitHub Güncelleyici & Renkli Sürüm Göstergesi:**
@@ -32,8 +32,8 @@ Bu sürüm; tam ekran/ekranı kapla modunda pencerenin Windows görev çubuğu a
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.3.2 Release Notes:**  
-Fixes borderless maximized taskbar overlap (`WM_GETMINMAXINFO`), splits storage card headers into left-aligned clean model names with right-aligned drive badges (stripping NVMe NUL/control bytes), and refines CPU SoC voltage, named motherboard temperatures, and per-drive I/O accuracy on top of all `v1.3.1` improvements.
+**CorePulse v1.3.3 Release Notes:**  
+Delivers truly seamless zero-click in-app MSI upgrades: clicking *"Download & Update"* cleanly closes the running instance before launching `msiexec /passive /norestart` (eliminating any "Files in Use" warning and wizard prompts) and re-opens the updated CorePulse window automatically once complete, building on all `v1.3.2` fixes.
 
 #### ✨ New Features & Fixes:
 * **Built-in GitHub Updater & Color-Coded Version Badge:**
@@ -58,5 +58,5 @@ Fixes borderless maximized taskbar overlap (`WM_GETMINMAXINFO`), splits storage 
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.3.2_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.3.2_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.3.3_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.3.3_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

@@ -12,6 +12,7 @@ public partial class App : Application
     private const string ActivateEventName = @"Local\CorePulse_Activate_Event_78A5F231";
     private const string RegistryKeyPath = @"Software\LuckyStrike\CorePulse";
     private const string StartInTrayOnceValueName = "StartInTrayOnce";
+    private const string ReopenVisibleAfterUpdateValueName = "ReopenVisibleAfterUpdate";
 
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _activateEvent;
@@ -41,7 +42,12 @@ public partial class App : Application
             a.Equals("-tray", StringComparison.OrdinalIgnoreCase));
 
         bool isPostInstallLaunch = ConsumeInstallerTrayFlag();
-        if (isPostInstallLaunch)
+        bool reopenVisibleAfterUpdate = ConsumeReopenVisibleAfterUpdateFlag();
+        if (reopenVisibleAfterUpdate)
+        {
+            startInTray = false;
+        }
+        else if (isPostInstallLaunch)
         {
             startInTray = true;
         }
@@ -124,17 +130,21 @@ public partial class App : Application
         catch { }
     }
 
-    private static bool ConsumeInstallerTrayFlag()
+    private static bool ConsumeInstallerTrayFlag() => ConsumeDwordFlag(StartInTrayOnceValueName);
+
+    private static bool ConsumeReopenVisibleAfterUpdateFlag() => ConsumeDwordFlag(ReopenVisibleAfterUpdateValueName);
+
+    private static bool ConsumeDwordFlag(string valueName)
     {
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(RegistryKeyPath, writable: true);
             if (key == null) return false;
 
-            var value = key.GetValue(StartInTrayOnceValueName);
+            var value = key.GetValue(valueName);
             if (value != null)
             {
-                try { key.DeleteValue(StartInTrayOnceValueName, throwOnMissingValue: false); } catch { }
+                try { key.DeleteValue(valueName, throwOnMissingValue: false); } catch { }
                 return value.ToString() == "1";
             }
         }

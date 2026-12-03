@@ -860,7 +860,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 2, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 3, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SendFooterMetaToWeb();
         }
@@ -875,7 +875,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 2, 0);
+        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 3, 0);
         string currentVerText = $"v{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
         bool isMsi = UpdateService.IsMsiInstalled();
 
@@ -1178,9 +1178,21 @@ public partial class MainWindow : Window
 
                 if (isMsi)
                 {
-                    progressLabel.Text = T("Kurulum başlatılıyor...", "Launching installer...");
-                    Process.Start(new ProcessStartInfo("msiexec.exe", $"/i \"{destPath}\"") { UseShellExecute = true });
+                    progressLabel.Text = T("Uygulama kapatılıp güncelleme kuruluyor...", "Closing app and installing update...");
+                    try
+                    {
+                        using var regKey = Registry.CurrentUser.CreateSubKey(@"Software\LuckyStrike\CorePulse");
+                        regKey?.SetValue("ReopenVisibleAfterUpdate", 1, RegistryValueKind.DWord);
+                    }
+                    catch { }
+
+                    Process.Start(new ProcessStartInfo("msiexec.exe", $"/i \"{destPath}\" /passive /norestart")
+                    {
+                        UseShellExecute = false
+                    });
                     dlg.Close();
+                    RealExitApplication();
+                    return;
                 }
                 else
                 {

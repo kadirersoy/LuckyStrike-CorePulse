@@ -24,7 +24,7 @@
                            CloseMessage="no"
                            EndSessionMessage="yes"
                            ElevatedEndSessionMessage="yes"
-                           TerminateProcess="0"
+                           TerminateProcess="1"
                            RebootPrompt="no"
                            Timeout="2" />
 
