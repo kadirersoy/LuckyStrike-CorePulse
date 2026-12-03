@@ -55,7 +55,7 @@ jobs:
           Invoke-WebRequest -Uri "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe" -OutFile "build\redist\PawnIO_setup.exe" -Headers @{"User-Agent"="CorePulse-CI"}
 
           # 3. Build MSI Installer with WiX
-          wix build -arch x64 -ext WixToolset.Util.wixext -d Version="$wixVer" -d PublishDir="..\publish" -d PawnIoSetupPath="redist\PawnIO_setup.exe" -o $msiName build\Package.wxs
+          wix build -arch x64 -ext WixToolset.Util.wixext -d Version="$wixVer" -d PublishDir="..\publish" -d PawnIoSetupPath="build\redist\PawnIO_setup.exe" -o $msiName build\Package.wxs
           Write-Output "Created $msiName"
 
       - name: Publish GitHub Release

@@ -1,13 +1,13 @@
-# ⚡ CorePulse v1.3.0 - Real Telemetry, iGPU, Auto-Updater, Sparklines & TR/EN / Gerçek Telemetri, iGPU, Oto-Güncelleyici, Grafikler & TR/EN
+# ⚡ CorePulse v1.3.1 - Authentic Telemetry, Responsive 12-Col Grid, PawnIO MSI & Fixes / Gerçek Telemetri, Duyarlı Grid, PawnIO MSI & İyileştirmeler
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.3.0 Sürüm Notları:**  
-Bu kapsamlı minor sürüm; gerçek çekirdek sensör okumalarını, harici/dahili GPU ayrımını, kalıcı ayar depolamasını, parametrik arka plan veri toplamayı, yerleşik GitHub güncelleyiciyi, canlı sparkline grafiklerini ve tam **Türkçe / İngilizce** dil desteğini getirir.
+**CorePulse v1.3.1 Sürüm Notları:**  
+`v1.3.0` iyileştirmelerinin yanı sıra bu güncelleme; DDR5 RAM yüksek sıcaklık eşik sensörünün (`85 °C High Limit`) gerçek sıcaklıkla karışmasını önler, normal çalışma metriklerindeki gereksiz kırmızı renk uyarılarını düzeltir, manuel güncelleme denetimini yeniler ve imzalı PawnIO sürücüsünü doğrudan MSI paketinin içine dahil eder.
 
-#### ✨ Yeni Özellikler & İyileştirmeler:
+#### ✨ Yeni Özellikler & Düzeltmeler:
 * **Dahili GitHub Güncelleyici & Renkli Sürüm Göstergesi:**
   * Uygulama açılışında GitHub Releases üzerinden tek seferlik sürüm kontrolü yapılır: alt çubuktaki sürüm numarası güncelse **yeşil**, yeni sürüm çıkmışsa **kırmızı** görünür.
   * Sürüm numarasına tıklanarak güncelleme penceresi açılır; **MSI kurulumda** doğrudan güncel `.msi` indirilip kurulum sihirbazı başlatılır, **Portable sürümde** ise kullanıcıya kayıt konumu sorulup güncel Portable ZIP indirilir.
@@ -32,10 +32,10 @@ Bu kapsamlı minor sürüm; gerçek çekirdek sensör okumalarını, harici/dahi
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.3.0 Release Notes:**  
-This feature release delivers strictly authentic sensor telemetry, discrete vs. integrated GPU card separation, persistent storage migration, configurable background history collection, a built-in GitHub auto-updater, live card sparklines, and full **Turkish / English** localization.
+**CorePulse v1.3.1 Release Notes:**  
+Includes all `v1.3.0` capabilities plus fixes for DDR5 SPD thermal threshold filtering (`85 °C High Limit`), calm non-warning color profiles for normal boost/cache/throughput metrics, forced live manual update refresh, and automated CI bundling of signed PawnIO into the MSI installer.
 
-#### ✨ New Features & Improvements:
+#### ✨ New Features & Fixes:
 * **Built-in GitHub Updater & Color-Coded Version Badge:**
   * Checks GitHub Releases once on startup: footer version displays in **green** when up to date and **red** when a newer release exists.
   * Clicking the version opens the Update Center dialog to re-check manually or download updates directly (launches the `.msi` installer when installed via MSI, or prompts for save location for Portable ZIP).
@@ -58,5 +58,5 @@ This feature release delivers strictly authentic sensor telemetry, discrete vs. 
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.3.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.3.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.3.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.3.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

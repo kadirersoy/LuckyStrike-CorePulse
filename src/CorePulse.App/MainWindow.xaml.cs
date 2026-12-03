@@ -787,7 +787,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 0, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 1, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SendFooterMetaToWeb();
         }
@@ -802,7 +802,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 0, 0);
+        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 1, 0);
         string currentVerText = $"v{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
         bool isMsi = UpdateService.IsMsiInstalled();
 
@@ -1165,10 +1165,7 @@ public partial class MainWindow : Window
         dlg.Show();
         dlg.Activate();
 
-        if (_lastUpdateResult == null || !_lastUpdateResult.Success)
-        {
-            _ = RunCheckAsync();
-        }
+        _ = RunCheckAsync();
     }
 
     private static void MigrateLegacyWebViewDataIfNeeded(string targetFolder)

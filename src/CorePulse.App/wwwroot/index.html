@@ -764,11 +764,11 @@
               <div id="slot-cpu-4" onclick="openSlotFormatConfig('cpu', 4)" class="metric-slot group relative bg-slate-900/60 p-2 rounded-xl border border-slate-800/80 space-y-1">
                 <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
                 <div class="flex items-center justify-between">
-                  <span class="text-xs text-slate-300 font-medium">3D V-Cache Kullanımı</span>
-                  <span class="text-sm font-bold text-cyan-400 font-mono">96 MB 3D V-Cache</span>
+                  <span class="text-xs text-slate-300 font-medium">L3 / 3D V-Cache</span>
+                  <span class="text-sm font-bold text-cyan-400 font-mono">—</span>
                 </div>
                 <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full" style="width: 35%;"></div>
+                  <div class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full" style="width: 0%;"></div>
                 </div>
               </div>
             </div>
@@ -1889,7 +1889,7 @@
       <span id="footer-auto-ram-badge" class="hidden font-mono" style="color:#22d3ee;font-size:10px;flex-shrink:0;">Oto RAM &lt;%5</span>
     </div>
     <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
-      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.3.0</button>
+      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.3.1</button>
       <span style="color:#334155;">•</span>
       <span>Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
     </div>
@@ -2757,22 +2757,22 @@
       cool_exhaust_rpm: { mode: 'pct', limits: [50, 75, 88] },
 
       // Yük / Kullanım / Bellek (% üzerinden 4 kademe)
-      cpu_usage: { mode: 'pct', limits: [35, 68, 86] },
+      cpu_usage: { mode: 'pct', limits: [40, 72, 90] },
       gpu_usage: { mode: 'pct', limits: [40, 75, 92] },
       igpu_usage: { mode: 'pct', limits: [40, 75, 92] },
-      ram_usage: { mode: 'pct', limits: [45, 72, 88] },
-      ram_used: { mode: 'pct', limits: [45, 72, 88] },
-      ram_vdd: { mode: 'pct', limits: [45, 72, 88] },
-      nvme1_usage: { mode: 'pct', limits: [50, 75, 90] },
-      nvme2_usage: { mode: 'pct', limits: [50, 75, 90] },
-      cpu_vcache: { mode: 'pct', limits: [45, 75, 90] },
-      gpu_vram_used: { mode: 'pct', limits: [45, 75, 90] },
+      ram_usage: { mode: 'pct', limits: [50, 76, 90] },
+      ram_used: { mode: 'pct', limits: [50, 76, 90] },
+      ram_vdd: { mode: 'pct', limits: [50, 76, 90] },
+      nvme1_usage: { mode: 'pct', limits: [55, 80, 92] },
+      nvme2_usage: { mode: 'pct', limits: [55, 80, 92] },
+      cpu_vcache: { mode: 'static' },
+      gpu_vram_used: { mode: 'pct', limits: [50, 78, 92] },
 
-      // Frekans & Güç Tüketimi (% üzerinden 4 kademe)
-      cpu_clock: { mode: 'pct', limits: [50, 80, 96] },
+      // Frekans & Bilgi Çubukları (Normal çalışma / yüksek frekans kırmızı uyarı üretmez)
+      cpu_clock: { mode: 'info_bar' },
       cpu_power: { mode: 'pct', limits: [45, 72, 88] },
-      gpu_clock: { mode: 'pct', limits: [50, 80, 95] },
-      gpu_mem_clock: { mode: 'pct', limits: [50, 80, 96] },
+      gpu_clock: { mode: 'info_bar' },
+      gpu_mem_clock: { mode: 'info_bar' },
       gpu_power: { mode: 'pct', limits: [45, 75, 90] },
       sys_power: { mode: 'sys_power', limits: [55, 80, 92] },
 
@@ -3036,9 +3036,16 @@
       }
 
       const profile = METRIC_PROFILES[sensorId];
-      // Statik bilgi metrikleri (1 Gbps, 6000 MT/s vb.) her zaman aynı mavi renkte kalır
+      // Statik bilgi metrikleri (V-Cache, 1 Gbps, 6000 MT/s vb.) her zaman sakin mavi/camgöbeği renkte kalır
       if (profile && profile.mode === 'static') {
         return withPct(COLOR_STAGES.averageDefault);
+      }
+
+      // Frekans gibi bilgilendirme barları hiçbir zaman kırmızı uyarı rengine geçmez
+      if (profile && profile.mode === 'info_bar') {
+        const p = !isNaN(numPct) ? numPct : 0;
+        if (isNaN(numVal) || numVal <= 0) return withPct(COLOR_STAGES.averageDefault);
+        return p >= 75 ? withPct(COLOR_STAGES.stage1) : withPct(COLOR_STAGES.stage2);
       }
 
       // Max değeri olmayan metrikler (örn. Fan RPM varsayılanı veya kullanıcının Max değerini boş bıraktığı metrikler) -> Ortalama mavi renk & %0 bar
@@ -3131,10 +3138,7 @@
       if (profile.mode === 'throughput') {
         const p = !isNaN(numPct) ? numPct : 0;
         if (isNaN(numVal) || numVal <= 0 || p <= 0) return withPct(COLOR_STAGES.averageDefault);
-        if (p < profile.limits[0]) return withPct(COLOR_STAGES.stage1);
-        if (p < profile.limits[1]) return withPct(COLOR_STAGES.stage2);
-        if (p < profile.limits[2]) return withPct(COLOR_STAGES.stage3);
-        return withPct(COLOR_STAGES.stage4);
+        return p >= 65 ? withPct(COLOR_STAGES.stage1) : withPct(COLOR_STAGES.stage2);
       }
 
       if (profile.mode === 'rail') {
@@ -5056,7 +5060,7 @@
       'CPU Sıcaklık': 'CPU Temp',
       'CPU Kullanım': 'CPU Usage',
       'Frekans': 'Frequency',
-      '3D V-Cache Kullanımı': 'L3 / V-Cache',
+      'L3 / 3D V-Cache': 'L3 / V-Cache',
       'En Sıcak Çekirdek': 'Hottest Core',
       'Güç Tüketimi': 'Power Draw',
       'GPU Sıcaklık': 'GPU Temp',

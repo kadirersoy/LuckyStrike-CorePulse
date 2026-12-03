@@ -4,7 +4,7 @@
   <?define PublishDir = "..\publish" ?>
   <?endif ?>
   <?ifndef PawnIoSetupPath ?>
-  <?define PawnIoSetupPath = "redist\PawnIO_setup.exe" ?>
+  <?define PawnIoSetupPath = "build\redist\PawnIO_setup.exe" ?>
   <?endif ?>
   <Package Name="CorePulse" Manufacturer="LuckyStrike" Version="$(var.Version)" UpgradeCode="78A5F231-9F02-4A63-8E5A-7C38B124F65D" Scope="perMachine" Codepage="1254">
     <MajorUpgrade Schedule="afterInstallExecute" DowngradeErrorMessage="Daha yeni bir CorePulse sürümü zaten yüklü." />

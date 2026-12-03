@@ -469,6 +469,32 @@ public class LiveHardwareMonitor : IDisposable
         }
     }
 
+    private static bool IsThresholdOrMetaTempSensor(string? name, bool includeHighLow)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        if (name.Contains("Limit", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Threshold", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Distance", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Resolution", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("TjMax", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (includeHighLow &&
+            (name.Contains("Critical", StringComparison.OrdinalIgnoreCase) ||
+             name.Contains("High", StringComparison.OrdinalIgnoreCase) ||
+             name.Contains("Low", StringComparison.OrdinalIgnoreCase) ||
+             name.Contains("Target", StringComparison.OrdinalIgnoreCase) ||
+             name.Contains("Trip", StringComparison.OrdinalIgnoreCase) ||
+             name.Contains("Offset", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     private LhmSnapshot ReadLhmSnapshotCore()
     {
         var snap = new LhmSnapshot();
@@ -490,7 +516,7 @@ public class LiveHardwareMonitor : IDisposable
                     if (!s.Value.HasValue) continue;
                     float val = s.Value.Value;
 
-                    if (s.SensorType == SensorType.Temperature && val > 10 && val < 125)
+                    if (s.SensorType == SensorType.Temperature && val > 10 && val < 125 && !IsThresholdOrMetaTempSensor(s.Name, includeHighLow: false))
                     {
                         if (s.Name.Contains("Tctl", StringComparison.OrdinalIgnoreCase) ||
                             s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) ||
@@ -596,7 +622,11 @@ public class LiveHardwareMonitor : IDisposable
             {
                 foreach (var s in allSensors)
                 {
-                    if (s.SensorType == SensorType.Temperature && s.Value.HasValue && s.Value.Value > 10 && s.Value.Value < 110)
+                    if (s.SensorType == SensorType.Temperature &&
+                        s.Value.HasValue &&
+                        s.Value.Value > 10 &&
+                        s.Value.Value < 110 &&
+                        !IsThresholdOrMetaTempSensor(s.Name, includeHighLow: true))
                     {
                         if (s.Value.Value > snap.RamTemp)
                             snap.RamTemp = s.Value.Value;
@@ -638,7 +668,7 @@ public class LiveHardwareMonitor : IDisposable
                     {
                         snap.FanRpms.Add((s.Name, val));
                     }
-                    else if (s.SensorType == SensorType.Temperature && val > 10 && val < 115)
+                    else if (s.SensorType == SensorType.Temperature && val > 10 && val < 115 && !IsThresholdOrMetaTempSensor(s.Name, includeHighLow: false))
                     {
                         snap.MbTemps.Add((s.Name, val));
                     }

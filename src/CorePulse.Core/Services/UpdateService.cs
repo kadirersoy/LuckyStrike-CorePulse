@@ -41,13 +41,19 @@ public static class UpdateService
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RegistryKeyPath, writable: false);
-            bool hasInstalledReg = key?.GetValue("installed")?.ToString() == "1";
-            if (!hasInstalledReg) return false;
-
             string exePath = Environment.ProcessPath ?? string.Empty;
             string progFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            return !string.IsNullOrWhiteSpace(exePath) &&
+            if (!string.IsNullOrWhiteSpace(exePath) && !string.IsNullOrWhiteSpace(progFiles))
+            {
+                string msiInstallDir = Path.Combine(progFiles, "CorePulse");
+                if (exePath.StartsWith(msiInstallDir, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            using var key = Registry.CurrentUser.OpenSubKey(RegistryKeyPath, writable: false);
+            bool hasInstalledReg = key?.GetValue("installed")?.ToString() == "1";
+            return hasInstalledReg &&
+                   !string.IsNullOrWhiteSpace(exePath) &&
                    !string.IsNullOrWhiteSpace(progFiles) &&
                    exePath.StartsWith(progFiles, StringComparison.OrdinalIgnoreCase);
         }
