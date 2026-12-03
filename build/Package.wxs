@@ -1,4 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?ifndef PublishDir ?>
+  <?define PublishDir = "..\publish" ?>
+  <?endif ?>
   <Package Name="CorePulse" Manufacturer="LuckyStrike" Version="$(var.Version)" UpgradeCode="78A5F231-9F02-4A63-8E5A-7C38B124F65D" Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="Daha yeni bir CorePulse sürümü zaten yüklü." />
     <MediaTemplate EmbedCab="yes" />
@@ -42,7 +45,7 @@
     </Feature>
 
     <ComponentGroup Id="CorePulseComponents" Directory="INSTALLFOLDER">
-      <Files Include="..\publish\**" />
+      <Files Include="$(var.PublishDir)\**" />
     </ComponentGroup>
   </Package>
 </Wix>

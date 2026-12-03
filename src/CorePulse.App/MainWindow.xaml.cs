@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using CorePulse.Core.Models;
 using CorePulse.Core.Services;
 using Microsoft.Web.WebView2.Core;
 
@@ -20,6 +21,9 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
     private const int WM_NCLBUTTONDOWN = 0xA1;
     private const int HTCAPTION = 0x2;
 
@@ -30,8 +34,12 @@ public partial class MainWindow : Window
     }
 
     private readonly LiveHardwareMonitor _liveMonitor;
+    private readonly ConfigService _configService = new();
+    private readonly AutoStandbyCleanerService _autoStandbyCleaner = new();
+    private AppSettings _appSettings;
     private NativeTrayIcon? _trayIcon;
     private CoreWebView2Environment? _webViewEnv;
+    private Window? _thresholdDialog;
     private bool _isWebViewReady;
     private bool _isExplicitExit;
     private HwndSource? _hwndSource;
@@ -41,7 +49,11 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         Log("Application constructor initialized.");
+        _appSettings = _configService.LoadSettings();
         _liveMonitor = new LiveHardwareMonitor { LogAction = Log };
+
+        _autoStandbyCleaner.StandbyAutoPurged += OnAutoStandbyPurged;
+        _autoStandbyCleaner.Configure(_appSettings.AutoStandbyCleanEnabled, _appSettings.AutoStandbyFreeThresholdPercent);
 
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
@@ -87,9 +99,52 @@ public partial class MainWindow : Window
             iconPath = Path.Combine(AppContext.BaseDirectory, "app.ico");
         }
 
-        _trayIcon = new NativeTrayIcon(hwnd, iconPath, "CorePulse - Donanım İzleme Merkezi");
+        _trayIcon = new NativeTrayIcon(hwnd, iconPath, GetTrayTooltipText());
         _trayIcon.LeftClicked += ShowAndRestoreWindow;
         _trayIcon.RightClicked += ShowTrayContextMenu;
+    }
+
+    private string GetTrayTooltipText()
+    {
+        return _appSettings.AutoStandbyCleanEnabled
+            ? $"CorePulse - Oto Standby Temizliği: Açık (<%{_appSettings.AutoStandbyFreeThresholdPercent})"
+            : "CorePulse - Donanım İzleme Merkezi";
+    }
+
+    private void SaveAutoStandbySettings(bool enabled, int thresholdPercent, bool notifyWebToast = true)
+    {
+        int clamped = Math.Clamp(
+            thresholdPercent,
+            AutoStandbyCleanerService.MinThresholdPercent,
+            AutoStandbyCleanerService.MaxThresholdPercent);
+
+        _appSettings = _configService.LoadSettings();
+        _appSettings.AutoStandbyCleanEnabled = enabled;
+        _appSettings.AutoStandbyFreeThresholdPercent = clamped;
+        _configService.SaveSettings(_appSettings);
+
+        _autoStandbyCleaner.Configure(enabled, clamped);
+        _trayIcon?.UpdateTooltip(GetTrayTooltipText());
+
+        if (notifyWebToast)
+        {
+            string msg = enabled
+                ? $"Otomatik Standby temizliği açıldı (Boş RAM < %{clamped}) ✓"
+                : "Otomatik Standby temizliği kapatıldı";
+            SendToastToWeb(msg);
+        }
+    }
+
+    private void OnAutoStandbyPurged(string message, long freedBytes, MemoryListSnapshot snapshot)
+    {
+        Log($"[AutoStandby] {message} (Boş RAM: %{snapshot.FreePercentOfTotal:F1})");
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (IsVisible)
+            {
+                SendToastToWeb($"Otomatik {message}");
+            }
+        });
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -119,23 +174,110 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
+            var helper = new WindowInteropHelper(this);
+            if (helper.Handle != IntPtr.Zero)
+            {
+                SetForegroundWindow(helper.Handle);
+            }
+
+            var snapshot = MemoryOptimizer.GetMemoryListSnapshot();
+            double totalGb = snapshot.TotalPhysicalBytes > 0 ? snapshot.TotalPhysicalBytes / 1073741824.0 : 0;
+            int currentThreshold = _appSettings.AutoStandbyFreeThresholdPercent;
+            bool isAutoEnabled = _appSettings.AutoStandbyCleanEnabled;
+
             var menu = new ContextMenu();
 
             var itemShow = new MenuItem { Header = "📊 Göster / Aç" };
-            itemShow.Click += (s, e) => ShowAndRestoreWindow();
+            itemShow.Click += (_, _) => ShowAndRestoreWindow();
 
             var itemRam = new MenuItem { Header = "⚡ Standby Bellek Temizle" };
-            itemRam.Click += (s, e) =>
+            itemRam.Click += (_, _) =>
             {
                 var res = MemoryOptimizer.PurgeStandbyMemory();
                 SendToastToWeb(res.Message);
             };
 
+            string autoStatusText = isAutoEnabled ? "Açık" : "Kapalı";
+            var itemAutoToggle = new MenuItem
+            {
+                Header = $"🔄 Otomatik Standby Temizliği: {autoStatusText} (<%{currentThreshold})",
+                IsCheckable = true,
+                IsChecked = isAutoEnabled
+            };
+            itemAutoToggle.Click += (_, _) =>
+            {
+                SaveAutoStandbySettings(!isAutoEnabled, currentThreshold);
+            };
+
+            string thresholdHeader = totalGb > 0
+                ? $"🎯 Otomatik Temizlik Eşiği: <%{currentThreshold} (~{totalGb * currentThreshold / 100.0:F1} GB)"
+                : $"🎯 Otomatik Temizlik Eşiği: <%{currentThreshold}";
+            var itemThresholdMenu = new MenuItem { Header = thresholdHeader };
+
+            if (totalGb > 0)
+            {
+                double freeGb = snapshot.FreeAndZeroBytes / 1073741824.0;
+                double standbyGb = snapshot.StandbyBytes / 1073741824.0;
+                var infoItem = new MenuItem
+                {
+                    Header = $"Boş RAM: %{snapshot.FreePercentOfTotal:F1} ({freeGb:F1} GB) • Standby: {standbyGb:F1} GB",
+                    IsEnabled = false
+                };
+                itemThresholdMenu.Items.Add(infoItem);
+                itemThresholdMenu.Items.Add(new Separator());
+            }
+
+            int[] presets = { 3, 5, 10, 15, 20 };
+            bool isPreset = false;
+            foreach (int pct in presets)
+            {
+                if (pct == currentThreshold) isPreset = true;
+                int selectedPct = pct;
+                string label = totalGb > 0
+                    ? $"%{selectedPct}  (Boş RAM < ~{totalGb * selectedPct / 100.0:F1} GB)"
+                    : $"%{selectedPct}";
+                var presetItem = new MenuItem
+                {
+                    Header = label,
+                    IsCheckable = true,
+                    IsChecked = (currentThreshold == selectedPct)
+                };
+                presetItem.Click += (_, _) =>
+                {
+                    SaveAutoStandbySettings(_appSettings.AutoStandbyCleanEnabled, selectedPct, notifyWebToast: false);
+                    SendToastToWeb($"Otomatik Standby eşiği <%{selectedPct} olarak kaydedildi ✓");
+                };
+                itemThresholdMenu.Items.Add(presetItem);
+            }
+
+            if (!isPreset)
+            {
+                string customLabel = totalGb > 0
+                    ? $"%{currentThreshold}  (Özel • Boş RAM < ~{totalGb * currentThreshold / 100.0:F1} GB)"
+                    : $"%{currentThreshold}  (Özel)";
+                var customCurrentItem = new MenuItem
+                {
+                    Header = customLabel,
+                    IsCheckable = true,
+                    IsChecked = true
+                };
+                itemThresholdMenu.Items.Add(customCurrentItem);
+            }
+
+            itemThresholdMenu.Items.Add(new Separator());
+
+            var itemCustomThreshold = new MenuItem { Header = "✏️ Özel Yüzde Gir (%1 - %50)..." };
+            itemCustomThreshold.Click += (_, _) => ShowAutoStandbyThresholdDialog();
+            itemThresholdMenu.Items.Add(itemCustomThreshold);
+
             var itemExit = new MenuItem { Header = "✕ Çıkış" };
-            itemExit.Click += (s, e) => RealExitApplication();
+            itemExit.Click += (_, _) => RealExitApplication();
 
             menu.Items.Add(itemShow);
+            menu.Items.Add(new Separator());
             menu.Items.Add(itemRam);
+            menu.Items.Add(itemAutoToggle);
+            menu.Items.Add(itemThresholdMenu);
             menu.Items.Add(new Separator());
             menu.Items.Add(itemExit);
 
@@ -143,9 +285,283 @@ public partial class MainWindow : Window
         });
     }
 
+    private void ShowAutoStandbyThresholdDialog()
+    {
+        if (_thresholdDialog != null)
+        {
+            _thresholdDialog.Activate();
+            return;
+        }
+
+        var snapshot = MemoryOptimizer.GetMemoryListSnapshot();
+        double totalGb = snapshot.TotalPhysicalBytes > 0 ? snapshot.TotalPhysicalBytes / 1073741824.0 : 0;
+
+        var bgDark = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(8, 12, 20));
+        var surfaceBg = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(15, 23, 42));
+        var borderSlate = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(30, 41, 59));
+        var textLight = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(226, 232, 240));
+        var textMuted = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184));
+        var cyanAccent = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(34, 211, 238));
+        var cyanHover = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(6, 182, 212));
+        var errorBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(248, 113, 113));
+
+        var dlg = new Window
+        {
+            Title = "CorePulse - Otomatik Standby Eşiği",
+            Width = 380,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = false,
+            Background = bgDark,
+            Topmost = true,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen
+        };
+
+        if (Icon != null)
+        {
+            dlg.Icon = Icon;
+        }
+
+        _thresholdDialog = dlg;
+        dlg.Closed += (_, _) => _thresholdDialog = null;
+
+        var titleText = new TextBlock
+        {
+            Text = "⚡ Otomatik Standby Bellek Temizliği",
+            Foreground = textLight,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var closeBtn = new Button
+        {
+            Content = "✕",
+            Width = 26,
+            Height = 24,
+            Background = surfaceBg,
+            Foreground = textMuted,
+            BorderThickness = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        closeBtn.Click += (_, _) => dlg.Close();
+
+        var headerGrid = new Grid { Margin = new Thickness(16, 12, 12, 10) };
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(titleText, 0);
+        Grid.SetColumn(closeBtn, 1);
+        headerGrid.Children.Add(titleText);
+        headerGrid.Children.Add(closeBtn);
+
+        var headerBorder = new Border
+        {
+            Background = bgDark,
+            BorderBrush = borderSlate,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = headerGrid
+        };
+        headerBorder.MouseLeftButtonDown += (_, args) =>
+        {
+            if (args.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+            {
+                try { dlg.DragMove(); } catch { }
+            }
+        };
+
+        var descText = new TextBlock
+        {
+            Text = "Boş (Free) RAM, toplam fiziksel belleğin belirlediğiniz yüzdesinin altına düştüğünde yalnızca Standby (önbelleğe alınmış) RAM sessizce temizlenir.",
+            Foreground = textMuted,
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+
+        var inputLabel = new TextBlock
+        {
+            Text = "Tetikleme Eşiği (Toplam RAM yüzdesi, %1 - %50):",
+            Foreground = textLight,
+            FontSize = 12,
+            FontWeight = FontWeights.Medium,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+
+        var pctInput = new TextBox
+        {
+            Text = _appSettings.AutoStandbyFreeThresholdPercent.ToString(),
+            Width = 90,
+            Height = 32,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            Background = surfaceBg,
+            Foreground = cyanAccent,
+            CaretBrush = cyanAccent,
+            BorderBrush = borderSlate,
+            BorderThickness = new Thickness(1),
+            MaxLength = 2
+        };
+
+        var pctSymbol = new TextBlock
+        {
+            Text = "%",
+            Foreground = textLight,
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0)
+        };
+
+        var inputRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        inputRow.Children.Add(pctInput);
+        inputRow.Children.Add(pctSymbol);
+
+        var previewText = new TextBlock
+        {
+            FontSize = 11.5,
+            Foreground = cyanAccent,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+
+        void UpdatePreview()
+        {
+            if (int.TryParse(pctInput.Text.Trim(), out int val) &&
+                val >= AutoStandbyCleanerService.MinThresholdPercent &&
+                val <= AutoStandbyCleanerService.MaxThresholdPercent)
+            {
+                previewText.Foreground = cyanAccent;
+                previewText.Text = totalGb > 0
+                    ? $"Boş RAM < %{val} (~{totalGb * val / 100.0:F2} GB / {totalGb:F1} GB) olduğunda otomatik temizlenir."
+                    : $"Boş RAM < %{val} olduğunda otomatik temizlenir.";
+            }
+            else
+            {
+                previewText.Foreground = errorBrush;
+                previewText.Text = "Lütfen 1 ile 50 arasında bir tam sayı girin.";
+            }
+        }
+
+        pctInput.TextChanged += (_, _) => UpdatePreview();
+        UpdatePreview();
+
+        var enableCheckbox = new CheckBox
+        {
+            Content = "Otomatik Standby temizliğini etkinleştir",
+            IsChecked = _appSettings.AutoStandbyCleanEnabled,
+            Foreground = textLight,
+            FontSize = 12,
+            Margin = new Thickness(0, 0, 0, 16)
+        };
+
+        var cancelBtn = new Button
+        {
+            Content = "İptal",
+            Width = 86,
+            Height = 30,
+            Background = surfaceBg,
+            Foreground = textLight,
+            BorderBrush = borderSlate,
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 8, 0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+        cancelBtn.Click += (_, _) => dlg.Close();
+
+        var saveBtn = new Button
+        {
+            Content = "Kaydet",
+            Width = 96,
+            Height = 30,
+            Background = cyanHover,
+            Foreground = bgDark,
+            FontWeight = FontWeights.Bold,
+            BorderThickness = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+
+        void TrySave()
+        {
+            if (!int.TryParse(pctInput.Text.Trim(), out int val) ||
+                val < AutoStandbyCleanerService.MinThresholdPercent ||
+                val > AutoStandbyCleanerService.MaxThresholdPercent)
+            {
+                UpdatePreview();
+                pctInput.Focus();
+                pctInput.SelectAll();
+                return;
+            }
+
+            bool isEnabled = enableCheckbox.IsChecked == true;
+            SaveAutoStandbySettings(isEnabled, val, notifyWebToast: false);
+            string statusStr = isEnabled ? "Açık" : "Kapalı";
+            SendToastToWeb($"Otomatik Standby ayarı kaydedildi: {statusStr} (<%{val}) ✓");
+            dlg.Close();
+        }
+
+        saveBtn.Click += (_, _) => TrySave();
+
+        dlg.KeyDown += (_, args) =>
+        {
+            if (args.Key == System.Windows.Input.Key.Escape)
+            {
+                dlg.Close();
+            }
+            else if (args.Key == System.Windows.Input.Key.Enter)
+            {
+                TrySave();
+            }
+        };
+
+        var buttonsPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        buttonsPanel.Children.Add(cancelBtn);
+        buttonsPanel.Children.Add(saveBtn);
+
+        var bodyStack = new StackPanel { Margin = new Thickness(16, 14, 16, 16) };
+        bodyStack.Children.Add(descText);
+        bodyStack.Children.Add(inputLabel);
+        bodyStack.Children.Add(inputRow);
+        bodyStack.Children.Add(previewText);
+        bodyStack.Children.Add(enableCheckbox);
+        bodyStack.Children.Add(buttonsPanel);
+
+        var rootStack = new StackPanel();
+        rootStack.Children.Add(headerBorder);
+        rootStack.Children.Add(bodyStack);
+
+        dlg.Content = new Border
+        {
+            Background = bgDark,
+            BorderBrush = cyanAccent,
+            BorderThickness = new Thickness(1),
+            Child = rootStack
+        };
+
+        dlg.Loaded += (_, _) =>
+        {
+            pctInput.Focus();
+            pctInput.SelectAll();
+        };
+
+        dlg.Show();
+        dlg.Activate();
+    }
+
     private void RealExitApplication()
     {
         _isExplicitExit = true;
+        _autoStandbyCleaner.Dispose();
         _trayIcon?.Dispose();
         _liveMonitor.Stop();
         _liveMonitor.Dispose();
@@ -502,6 +918,7 @@ public partial class MainWindow : Window
         }
         else
         {
+            _autoStandbyCleaner.Dispose();
             _trayIcon?.Dispose();
             _liveMonitor.Stop();
             _liveMonitor.Dispose();

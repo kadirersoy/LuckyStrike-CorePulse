@@ -26,7 +26,11 @@ public class ConfigService
             {
                 var json = File.ReadAllText(ConfigPath);
                 var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
-                if (settings != null) return settings;
+                if (settings != null)
+                {
+                    settings.AutoStandbyFreeThresholdPercent = Math.Clamp(settings.AutoStandbyFreeThresholdPercent, 1, 50);
+                    return settings;
+                }
             }
         }
         catch (Exception ex)

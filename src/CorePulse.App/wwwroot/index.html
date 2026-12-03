@@ -512,19 +512,74 @@
     .card-unlocked .metric-slot:hover .slot-remove-btn {
       display: flex !important;
     }
+
+    /* ==================== DESKTOP APP SHELL & SLIM STATUS FOOTER ==================== */
+    html, body {
+      height: 100% !important;
+      overflow: hidden !important;
+    }
+    body.app-shell-body {
+      display: flex !important;
+      flex-direction: column !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background-color: #0b0f17 !important;
+    }
+    #app-header {
+      flex: 0 0 auto !important;
+      width: 100% !important;
+      background-color: #080C14 !important;
+      border-bottom: 1px solid #1e293b !important;
+      z-index: 20;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #app-scroll-viewport {
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      background-color: #0b0f17 !important;
+    }
+    #app-footer {
+      flex: 0 0 26px !important;
+      height: 26px !important;
+      width: 100% !important;
+      background-color: #080C14 !important;
+      border-top: 1px solid #1e293b !important;
+      z-index: 20;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      padding: 0 14px !important;
+      gap: 8px !important;
+      font-size: 11px !important;
+      line-height: 1 !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .mx-auto { margin-left: auto !important; margin-right: auto !important; }
+    .max-w-\[1720px\] { max-width: 1720px !important; }
+    .footer-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background-color: #10b981;
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);
+      flex-shrink: 0;
+    }
   </style>
 </head>
-<body class="min-h-screen p-2.5 md:p-3.5 flex flex-col justify-between selection:bg-cyan-500 selection:text-white">
+<body class="app-shell-body selection:bg-cyan-500 selection:text-white">
 
-  <!-- ANA KAPSAYICI -->
-  <div class="max-w-[1720px] w-full mx-auto space-y-2.5">
-
-    <!-- ÜST BİLGİ & KONTROL ÇUBUĞU -->
-        <header id="app-header" 
-            style="position: sticky; top: 0; z-index: 100; background-color: #080C14; -webkit-user-select: none; user-select: none;"
-            onmousedown="if(event.button === 0 && !event.target.closest('button, input, select, a, .no-drag')) { window.chrome?.webview?.postMessage({ action: 'drag' }); }"
-            ondblclick="if(!event.target.closest('button, input, select, a, .no-drag')) { window.chrome?.webview?.postMessage({ action: 'maximize' }); }"
-            class="flex flex-col md:flex-row md:items-center justify-between pb-2.5 pt-1.5 border-b border-slate-800 gap-2.5 mb-2 cursor-default">
+  <!-- ÜST BİLGİ & KONTROL ÇUBUĞU -->
+  <header id="app-header"
+      onmousedown="if(event.button === 0 && !event.target.closest('button, input, select, a, .no-drag')) { window.chrome?.webview?.postMessage({ action: 'drag' }); }"
+      ondblclick="if(!event.target.closest('button, input, select, a, .no-drag')) { window.chrome?.webview?.postMessage({ action: 'maximize' }); }"
+      class="cursor-default">
+    <div class="max-w-[1720px] w-full mx-auto px-3.5 py-2 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
       <!-- Sol: Marka ve Başlık -->
       <div class="flex items-center gap-3">
         <!-- PolyHeart 3D Kristal Kalp & Nabız Logosu -->
@@ -585,7 +640,12 @@
           <button onclick="window.chrome?.webview?.postMessage({ action: 'close' })" class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-rose-900/80 text-slate-400 hover:text-rose-200 flex items-center justify-center text-xs cursor-pointer transition-colors" title="Kapat (Saatin Yanında Arka Planda Kalır)">✕</button>
         </div>
       </div>
-    </header>
+    </div>
+  </header>
+
+  <!-- KAYDIRILABİLİR ANA İÇERİK ALANI -->
+  <div id="app-scroll-viewport">
+    <div class="max-w-[1720px] w-full mx-auto p-2.5 md:p-3.5 space-y-2.5">
 
     <!-- ====================================================
          1. STANDART GÖRÜNÜM (11 DONANIM KARTI - SAF İSİM & DEĞER STANDARDI)
@@ -1642,11 +1702,25 @@
       </div>
     </div>
 
-    <!-- EKRAN ÜZERİ SABİT / SÜRÜKLENEBİLİR HUD WIDGET'LAR KATMANI -->
-    <div id="floating-widgets-layer" class="pointer-events-none fixed inset-0 z-40 overflow-hidden">
-      <!-- Sürüklenebilir pencereler dinamik olarak buraya enjekte edilir -->
     </div>
+  </div>
 
+  <!-- İNCE ALT DURUM ÇUBUĞU (STATUS FOOTER) -->
+  <footer id="app-footer">
+    <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">
+      <span class="footer-status-dot"></span>
+      <span id="footer-status-text" style="color:#94a3b8;font-weight:500;">Hazır</span>
+      <span style="color:#334155;">•</span>
+      <span class="font-mono" style="color:#64748b;font-size:10px;">v1.1.1</span>
+    </div>
+    <div style="color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
+      Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span>
+    </div>
+  </footer>
+
+  <!-- EKRAN ÜZERİ SABİT / SÜRÜKLENEBİLİR HUD WIDGET'LAR KATMANI -->
+  <div id="floating-widgets-layer" class="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+    <!-- Sürüklenebilir pencereler dinamik olarak buraya enjekte edilir -->
   </div>
 
   <!-- ==================== 1. MODAL: SİSTEM SENSÖR HAVUZU & ÖZELLEŞTİRME ==================== -->
@@ -3155,8 +3229,8 @@
 
       let posStyle = 'top: 80px; right: 24px;';
       if (dash.position === 'top-left') posStyle = 'top: 80px; left: 24px;';
-      else if (dash.position === 'bottom-right') posStyle = 'bottom: 24px; right: 24px;';
-      else if (dash.position === 'bottom-left') posStyle = 'bottom: 24px; left: 24px;';
+      else if (dash.position === 'bottom-right') posStyle = 'bottom: 36px; right: 20px;';
+      else if (dash.position === 'bottom-left') posStyle = 'bottom: 36px; left: 20px;';
       else if (dash.position === 'center') posStyle = 'top: 140px; left: calc(50% - 165px);';
 
       const widget = document.createElement('div');
@@ -4409,6 +4483,11 @@
       }
 
       updateHudContainer(document);
+
+      const footerStatusEl = document.getElementById('footer-status-text');
+      if (footerStatusEl && footerStatusEl.textContent !== 'Canlı') {
+        footerStatusEl.textContent = 'Canlı';
+      }
 
       for (const [dashId, popWin] of Object.entries(activePopoutWindows)) {
         try {

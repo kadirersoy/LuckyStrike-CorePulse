@@ -18,5 +18,7 @@ public class AppSettings
     public int PollingIntervalMs { get; set; } = 1000;
     public bool MasterAudioAlertEnabled { get; set; } = true;
     public int AudioAlertCooldownSeconds { get; set; } = 15;
+    public bool AutoStandbyCleanEnabled { get; set; } = false;
+    public int AutoStandbyFreeThresholdPercent { get; set; } = 5;
     public List<SensorConfigEntry> SensorConfigs { get; set; } = new();
 }

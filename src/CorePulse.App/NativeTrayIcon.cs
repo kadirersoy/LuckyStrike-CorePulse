@@ -106,6 +106,23 @@ public class NativeTrayIcon : IDisposable
         _isCreated = Shell_NotifyIcon(NIM_ADD, ref nid);
     }
 
+    public void UpdateTooltip(string tip)
+    {
+        if (!_isCreated) return;
+
+        string safeTip = tip.Length > 127 ? tip[..127] : tip;
+        var nid = new NOTIFYICONDATA
+        {
+            cbSize = Marshal.SizeOf<NOTIFYICONDATA>(),
+            hWnd = _hwnd,
+            uID = 1001,
+            uFlags = NIF_TIP,
+            szTip = safeTip
+        };
+
+        Shell_NotifyIcon(NIM_MODIFY, ref nid);
+    }
+
     public void HandleMessage(int msg, IntPtr lParam)
     {
         if (msg == WM_TRAYICON)

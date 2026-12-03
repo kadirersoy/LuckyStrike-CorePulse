@@ -49,7 +49,7 @@ jobs:
           Write-Output "Created $zipName"
 
           # 2. Build MSI Installer with WiX
-          wix build -arch x64 -d Version="$wixVer" -o $msiName installer\Package.wxs
+          wix build -arch x64 -d Version="$wixVer" -d PublishDir="..\publish" -o $msiName build\Package.wxs
           Write-Output "Created $msiName"
 
       - name: Publish GitHub Release

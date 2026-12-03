@@ -70,8 +70,8 @@ You can download the latest release from the official **[GitHub Releases](https:
 
 | Paket / Package | Dosya / File | Açıklama / Description |
 | :--- | :--- | :--- |
-| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v1.0.1_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
-| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v1.0.1_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
+| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v1.1.1_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
+| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v1.1.1_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
 
 > [!TIP]
 > 🇹🇷 **Yönetici Yetkisi:** Anakart üzerindeki fan devirleri (RPM), pompa hızı ve VRM/Hotspot sıcaklıkları gibi donanım düzeyindeki (Ring 0) sensörlerin okunabilmesi için uygulamanın **Yönetici Olarak Çalıştır** (Run as Administrator) yetkisiyle açılması önerilir.  
@@ -94,7 +94,8 @@ You can download the latest release from the official **[GitHub Releases](https:
   * `NetworkInterface` üzerinden Ethernet ve Wi-Fi için anlık indirme/yükleme hızları ve DNS ping gecikmesi.
 * **Sistem Tepsisi (Tray) & Akıllı Bellek Yönetimi:**
   * Simge durumuna küçültüldüğünde Windows görev çubuğuna iner; kapatıldığında sistem tepsisinde (tray) sessizce çalışmaya devam eder.
-  * Tepsi simgesine sağ tıklayarak tek tıkla **Standby Bellek Temizleme** (Empty Working Sets) yapılabilir.
+  * Tepsi simgesine sağ tıklayarak tek tıkla **Standby Bellek Temizleme** (yalnızca önbelleğe alınmış Standby RAM — aktif uygulamalara ve pagefile'a dokunmaz) yapılabilir.
+  * **Otomatik Standby RAM Temizliği:** Sistem tepsisi menüsünden tek tıkla açılıp kapatılabilen (varsayılan kapalı), boş (Free) RAM toplam belleğin belirlenen yüzdesinin (varsayılan `%5`, manuel olarak `%1–%50` arası özelleştirilebilir ve kalıcı kaydedilir) altına düştüğünde sessizce devreye giren akıllı temizleyici.
 * **Duyarlı (Responsive) Modern Tasarım:**
   * Geniş ekranda çok sütunlu zengin kontrol paneli, dar ekranda kompakt HUD.
   * Sabit başlık çubuğu (Sticky Header) ve modern neon/kristal arayüz elemanları.
@@ -112,7 +113,8 @@ You can download the latest release from the official **[GitHub Releases](https:
   * Real-time Ethernet & Wi-Fi throughput and DNS ping latency via `NetworkInterface`.
 * **System Tray & Smart Background Optimization:**
   * Minimizes to taskbar; closes to the system tray for silent, uninterrupted monitoring.
-  * One-click **Standby Memory Cleaner** right from the tray context menu.
+  * One-click **Standby Memory Cleaner** right from the tray context menu (flushes standby cache only without touching active apps or pagefile).
+  * **Automatic Standby RAM Cleaner:** Toggleable on/off right from the tray menu (disabled by default); silently purges Standby RAM whenever true Free RAM drops below a configurable percentage of total RAM (default `5%`, customizable `1%–50%` and persisted across restarts).
 * **Responsive Modern UI:**
   * Multi-column widescreen dashboard dynamically adapts to compact vertical HUD on resize.
   * Sticky header navigation and sleek dark-mode glassmorphic aesthetics.
@@ -123,9 +125,10 @@ You can download the latest release from the official **[GitHub Releases](https:
 
 ```
 CorePulse/
+├── build/                        # WiX Toolset v5 Kurulum Paketi tanımları / MSI Configuration
 ├── docs/images/                  # Dokümantasyon ve README ekran görüntüleri / Screenshots
-├── installer/                    # WiX Toolset v5 Kurulum Paketi tanımları / MSI Configuration
-├── scripts/                      # Yerel derleme ve paketleme araçları / Build Scripts
+├── installer/                    # Yerel MSI kurulum çıktısı / Local MSI Output
+├── portable/                     # Yerel Portable ZIP ve açık test sürümü / Local Portable Output
 ├── src/                          # Proje kaynak kodları / Source Code (.NET 8 C# + WebView2)
 │   ├── CorePulse.App/            # Modern UI, Pencere Yönetimi ve Sistem Tepsisi
 │   └── CorePulse.Core/           # Win32 & LibreHardwareMonitor Canlı Telemetri Servisi
