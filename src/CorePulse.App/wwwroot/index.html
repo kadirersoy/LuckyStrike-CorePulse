@@ -764,11 +764,11 @@
               <div id="slot-cpu-4" onclick="openSlotFormatConfig('cpu', 4)" class="metric-slot group relative bg-slate-900/60 p-2 rounded-xl border border-slate-800/80 space-y-1">
                 <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
                 <div class="flex items-center justify-between">
-                  <span class="text-xs text-slate-300 font-medium">L3 / 3D V-Cache</span>
-                  <span class="text-sm font-bold text-cyan-400 font-mono">—</span>
+                  <span class="text-xs text-slate-300 font-medium">Güç Tüketimi</span>
+                  <span class="text-sm font-bold text-emerald-400 font-mono">47,8 W</span>
                 </div>
                 <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full" style="width: 0%;"></div>
+                  <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full" style="width: 30%;"></div>
                 </div>
               </div>
             </div>
@@ -782,8 +782,8 @@
               </div>
               <div id="slot-cpu-6" onclick="openSlotFormatConfig('cpu', 6)" class="metric-slot group relative bg-slate-950/50 p-2 rounded-xl border border-slate-800/60">
                 <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
-                <span class="text-slate-400 block text-[10px] font-sans">Güç Tüketimi</span>
-                <span class="font-bold text-emerald-400 text-sm font-mono mt-0.5 block">47,8 W</span>
+                <span class="text-slate-400 block text-[10px] font-sans">CPU VCore</span>
+                <span class="font-bold text-cyan-400 text-sm font-mono mt-0.5 block">1,18 V</span>
               </div>
             </div>
           </div>
@@ -1895,7 +1895,7 @@
       <span id="footer-auto-ram-badge" class="hidden font-mono" style="color:#22d3ee;font-size:10px;flex-shrink:0;">Oto RAM &lt;%5</span>
     </div>
     <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
-      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.3.3</button>
+      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.3.4</button>
       <span style="color:#334155;">•</span>
       <span>Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
     </div>
@@ -2277,7 +2277,6 @@
           { id: "cpu_temp", name: "CPU Sıcaklık", value: "53", unit: "°C", percent: 53, defaultMax: 100, desc: "Tctl/Tdie Çekirdek Sıcaklığı" },
           { id: "cpu_usage", name: "CPU Kullanım", value: "10", unit: "%", percent: 10, defaultMax: 100, desc: "Toplam İşlemci Yükü" },
           { id: "cpu_clock", name: "CPU Frekans", value: "5061", unit: "MHz", percent: 93, defaultMax: 5450, desc: "Efektif Çekirdek Hızı" },
-          { id: "cpu_vcache", name: "3D V-Cache Kullanımı", value: "96 MB", unit: "3D V-Cache", percent: 35, defaultMax: 96, desc: "3D V-Cache L3 Önbellek Kullanımı" },
           { id: "cpu_hot_core", name: "En Sıcak Çekirdek", value: "56", unit: "°C", percent: 56, defaultMax: 100, desc: "En Yüksek Isınan Çekirdek Sıcaklığı" },
           { id: "cpu_power", name: "CPU Güç Tüketimi", value: "47.8", unit: "W", percent: 30, defaultMax: 162, desc: "Paket TDP Güç Tüketimi" }
         ]
@@ -2439,7 +2438,7 @@
       try {
         captureLayoutSnapshot();
         if (layoutSnapshot) {
-          localStorage.setItem('corepulse_std_layout_v5', JSON.stringify(layoutSnapshot));
+          localStorage.setItem('corepulse_std_layout_v6', JSON.stringify(layoutSnapshot));
         }
       } catch(e) {}
     }
@@ -2448,7 +2447,8 @@
       try {
         localStorage.removeItem('corepulse_std_layout_v3');
         localStorage.removeItem('corepulse_std_layout_v4');
-        const saved = localStorage.getItem('corepulse_std_layout_v5');
+        localStorage.removeItem('corepulse_std_layout_v5');
+        const saved = localStorage.getItem('corepulse_std_layout_v6');
         if (!saved) {
           rebalanceDashboardGrid();
           return;
@@ -2772,7 +2772,6 @@
       ram_vdd: { mode: 'pct', limits: [50, 76, 90] },
       nvme1_usage: { mode: 'pct', limits: [55, 80, 92] },
       nvme2_usage: { mode: 'pct', limits: [55, 80, 92] },
-      cpu_vcache: { mode: 'static' },
       gpu_vram_used: { mode: 'pct', limits: [50, 78, 92] },
 
       // Frekans & Bilgi Çubukları (Normal çalışma / yüksek frekans kırmızı uyarı üretmez)
@@ -4057,7 +4056,7 @@
 
     // ==================== SLOT MODAL & ATAMA ====================
     const DEFAULT_SLOT_SENSOR_MAP = {
-      'cpu-1': 'cpu:cpu_temp', 'cpu-2': 'cpu:cpu_usage', 'cpu-3': 'cpu:cpu_clock', 'cpu-4': 'cpu:cpu_vcache', 'cpu-5': 'cpu:cpu_hot_core', 'cpu-6': 'cpu:cpu_power',
+      'cpu-1': 'cpu:cpu_temp', 'cpu-2': 'cpu:cpu_usage', 'cpu-3': 'cpu:cpu_clock', 'cpu-4': 'cpu:cpu_power', 'cpu-5': 'cpu:cpu_hot_core', 'cpu-6': 'motherboard:volt_vcore',
       'gpu-1': 'gpu:gpu_temp', 'gpu-2': 'gpu:gpu_usage', 'gpu-3': 'gpu:gpu_clock', 'gpu-4': 'gpu:gpu_vram_used', 'gpu-5': 'gpu:gpu_hotspot', 'gpu-6': 'gpu:gpu_power',
       'igpu-1': 'igpu:igpu_temp', 'igpu-2': 'igpu:igpu_usage', 'igpu-3': 'igpu:igpu_clock', 'igpu-4': 'igpu:igpu_vram_used', 'igpu-5': 'igpu:igpu_power',
       'ram-1': 'ram:ram_temp', 'ram-2': 'ram:ram_usage', 'ram-3': 'ram:ram_used', 'ram-4': 'ram:ram_free', 'ram-5': 'ram:ram_freq', 'ram-6': 'ram:ram_vdd',
@@ -4699,12 +4698,12 @@
       if (cpuUsage !== null) updateSlot('slot-cpu-2', cpuUsage, '%', getPct('cpu_usage'), false, 'cpu_usage');
       const cpuClock = getVal('cpu_clock');
       if (cpuClock !== null) updateSlot('slot-cpu-3', cpuClock, 'MHz', getPct('cpu_clock'), false, 'cpu_clock');
-      const cpuVcache = getVal('cpu_vcache');
-      if (cpuVcache !== null) updateSlot('slot-cpu-4', cpuVcache, getUnit('cpu_vcache'), getPct('cpu_vcache'), false, 'cpu_vcache');
+      const cpuPower = getVal('cpu_power');
+      if (cpuPower !== null) updateSlot('slot-cpu-4', cpuPower, getUnit('cpu_power') || 'W', getPct('cpu_power'), false, 'cpu_power');
       const cpuHot = getVal('cpu_hot_core');
       if (cpuHot !== null) updateSlot('slot-cpu-5', cpuHot, '°C', getPct('cpu_hot_core'), false, 'cpu_hot_core');
-      const cpuPower = getVal('cpu_power');
-      if (cpuPower !== null) updateSlot('slot-cpu-6', cpuPower, 'W', getPct('cpu_power'), false, 'cpu_power');
+      const cpuVcore = getVal('volt_vcore');
+      if (cpuVcore !== null) updateSlot('slot-cpu-6', cpuVcore, 'V', getPct('volt_vcore'), false, 'volt_vcore');
 
       // GPU
       const gpuTemp = getVal('gpu_temp');
@@ -5087,7 +5086,6 @@
       'CPU Sıcaklık': 'CPU Temp',
       'CPU Kullanım': 'CPU Usage',
       'Frekans': 'Frequency',
-      'L3 / 3D V-Cache': 'L3 / V-Cache',
       'En Sıcak Çekirdek': 'Hottest Core',
       'Güç Tüketimi': 'Power Draw',
       'GPU Sıcaklık': 'GPU Temp',

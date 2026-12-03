@@ -1,13 +1,18 @@
-# ⚡ CorePulse v1.3.3 - Seamless Zero-Click MSI Auto-Upgrade / Uyarı Vermeyen Tek Tık Otomatik MSI Güncelleme
+# ⚡ CorePulse v1.3.4 - Dark Updater Dialog, Instant MSI Exit & Live CPU Telemetry / Koyu Güncelleme Butonları & Canlı CPU Metrikleri
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.3.3 Sürüm Notları:**  
-Uygulama içi güncelleme tamamen sıfır tıklamalı hale getirildi: *"İndir ve Güncelle"* seçildiğinde CorePulse kendini temizce kapatır, katılımsız MSI güncellemesini (`/passive /norestart`) "uygulama açık" uyarısı vermeden uygular ve bittiğinde güncellenmiş pencereyi otomatik yeniden açar.
+**CorePulse v1.3.4 Sürüm Notları:**  
+Güncelleme penceresi butonlarının indirme sırasında beyaza dönmesi düzeltildi, MSI güncelleme başlatılırken anında proses çıkışı (`Environment.Exit(0)`) eklendi ve Windows'ta anlık doluluk oranı okunamayan statik *L3 / 3D V-Cache* slotu kaldırılarak yerine canlı **Güç Tüketimi (`cpu_power`)** ve **CPU VCore (`volt_vcore`)** metrikleri yerleştirildi.
 
 #### ✨ Yeni Özellikler & Düzeltmeler:
+* **Koyu Tema Diyalog Butonları & Anında MSI Güncelleme Çıkışı:**
+  * Güncelleme Merkezi ve Standby Eşik pencerelerindeki tüm butonlara özel koyu tema şablonu eklendi (`IsEnabled = false` durumunda dahi beyaz Aero2 temasına dönmez).
+  * Uygulama içi MSI güncellemesi başlatılırken servisler kapatıldıktan sonra `Environment.Exit(0)` ile dosya kilitleri anında serbest bırakılır.
+* **Canlı CPU Kartı Metrikleri:**
+  * Windows üzerinden canlı doluluk yüzdesi okunamayan statik *L3 / 3D V-Cache* alanı tamamen kaldırıldı; CPU kartı barında **Güç Tüketimi (W)**, alt kutuda ise canlı **CPU VCore (V)** gösterilir.
 * **Dahili GitHub Güncelleyici & Renkli Sürüm Göstergesi:**
   * Uygulama açılışında GitHub Releases üzerinden tek seferlik sürüm kontrolü yapılır: alt çubuktaki sürüm numarası güncelse **yeşil**, yeni sürüm çıkmışsa **kırmızı** görünür.
   * Sürüm numarasına tıklanarak güncelleme penceresi açılır; **MSI kurulumda** doğrudan güncel `.msi` indirilip kurulum sihirbazı başlatılır, **Portable sürümde** ise kullanıcıya kayıt konumu sorulup güncel Portable ZIP indirilir.
@@ -18,7 +23,7 @@ Uygulama içi güncelleme tamamen sıfır tıklamalı hale getirildi: *"İndir v
 * **Gerçek Sensör Okumaları (Sıfır Sahte Fallback), MSI PawnIO & Timeout Koruması:**
   * Sahte/uydurma fallback değerler tamamen kaldırıldı; okunamayan veya sistemde bulunmayan donanım kartları/metrikleri otomatik gizlenir ya da `—` olarak gösterilir.
   * **Gömülü PawnIO v2.2.0:** MSI kurulum paketi imzalı PawnIO çekirdek sürücüsünü içerir; sürücü kurulu değilse sessizce yükler, zaten yüklüyse atlar (Portable sürümde uygulama içi tek-tık buton bulunur).
-  * `wlanapi.dll` ile gerçek Wi-Fi sinyal yüzdesi (`%`), `GetLogicalProcessorInformationEx` ile gerçek L3 / 3D V-Cache boyutu (MB), Win32 IOCTL ile `C:` / `D:` birebir fiziksel disk eşleşmesi ve disk bazlı I/O okuma/yazma verileri alınır.
+  * `wlanapi.dll` ile gerçek Wi-Fi sinyal yüzdesi (`%`), Win32 IOCTL ile `C:` / `D:` birebir fiziksel disk eşleşmesi ve disk bazlı I/O okuma/yazma verileri alınır.
   * Sensör sorgularına re-entrancy kilidi (`Interlocked`) ve `2500 ms` timeout koruması eklendi.
 * **Responsive 12-Kolon Grid & Alt + Tık Kart Boyutlandırma:**
   * Pencere daraltma, genişletme ve tam ekran modlarında kartlar `12` kolonluk akışkan grid üzerinde boşluksuz olarak otomatik yeniden hizalanır; `Alt + Tıklama` veya kart altındaki genişlik çubuğu ile anlık boyut değiştirilebilir.
@@ -32,10 +37,15 @@ Uygulama içi güncelleme tamamen sıfır tıklamalı hale getirildi: *"İndir v
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.3.3 Release Notes:**  
-Delivers truly seamless zero-click in-app MSI upgrades: clicking *"Download & Update"* cleanly closes the running instance before launching `msiexec /passive /norestart` (eliminating any "Files in Use" warning and wizard prompts) and re-opens the updated CorePulse window automatically once complete, building on all `v1.3.2` fixes.
+**CorePulse v1.3.4 Release Notes:**  
+Fixes disabled buttons turning bright white during in-app update downloads, enforces immediate process termination (`Environment.Exit(0)`) right after launching `msiexec /passive /norestart`, and replaces the static *L3 / 3D V-Cache* placeholder with live **Power Draw (`cpu_power`)** and **CPU VCore (`volt_vcore`)** telemetry.
 
 #### ✨ New Features & Fixes:
+* **Dark Dialog Buttons & Immediate MSI Upgrade Handoff:**
+  * Added a custom dark `ControlTemplate` for all Update Center and Auto-Standby dialog buttons so disabled states remain dark slate instead of reverting to default white Aero2 chrome.
+  * Calls `Environment.Exit(0)` immediately after closing handles during MSI upgrades so `msiexec` encounters zero open file locks.
+* **Live-Only CPU Card Telemetry:**
+  * Removed the static *L3 / 3D V-Cache* capacity metric (live 3D V-Cache occupancy is not exposed on Windows); replaced the CPU progress slot with live **Power Draw (W)** and the secondary tile with live **CPU VCore (V)**.
 * **Built-in GitHub Updater & Color-Coded Version Badge:**
   * Checks GitHub Releases once on startup: footer version displays in **green** when up to date and **red** when a newer release exists.
   * Clicking the version opens the Update Center dialog to re-check manually or download updates directly (launches the `.msi` installer when installed via MSI, or prompts for save location for Portable ZIP).
@@ -46,7 +56,7 @@ Delivers truly seamless zero-click in-app MSI upgrades: clicking *"Download & Up
 * **Authentic Sensors Only (Zero Fake Fallbacks), Bundled PawnIO & Timeout Guard:**
   * Removed all hardcoded/fabricated fallbacks (`—` is displayed when a sensor is absent and unavailable hardware cards auto-hide cleanly).
   * **Bundled Signed PawnIO v2.2.0:** The MSI installer bundles the signed PawnIO driver and installs it silently if missing (skipping cleanly when already present; Portable mode includes a one-click in-app banner).
-  * Queries real Wi-Fi signal strength via `wlanapi.dll`, real CPU L3 / 3D V-Cache size via `GetLogicalProcessorInformationEx`, and exact Win32 IOCTL physical disk matching (`C:` / `D:`) with per-drive I/O throughput; protects LHM polling with re-entrancy locks and a `2500 ms` timeout guard.
+  * Queries real Wi-Fi signal strength via `wlanapi.dll` and exact Win32 IOCTL physical disk matching (`C:` / `D:`) with per-drive I/O throughput; protects LHM polling with re-entrancy locks and a `2500 ms` timeout guard.
 * **Responsive 12-Column Auto-Reflow Grid & `Alt + Click` Sizing:**
   * Cards automatically reflow across 1–4 columns with zero gap on shrink, expand, and fullscreen resize; supports `Alt + Click` quick card width cycling (`Auto / 2x / 3x`) and customizable drag ordering.
 * **Live SVG Sparklines & Parametric Background Telemetry:**
@@ -58,5 +68,5 @@ Delivers truly seamless zero-click in-app MSI upgrades: clicking *"Download & Up
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.3.3_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.3.3_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.3.4_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.3.4_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

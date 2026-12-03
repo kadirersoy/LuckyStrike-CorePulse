@@ -41,9 +41,6 @@ public class LiveHardwareMonitor : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetSystemTimes(out FILETIME idle, out FILETIME kernel, out FILETIME user);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetLogicalProcessorInformationEx(int RelationshipType, IntPtr Buffer, ref uint ReturnedLength);
-
     [DllImport("wlanapi.dll")]
     private static extern uint WlanOpenHandle(uint dwClientVersion, IntPtr pReserved, out uint pdwNegotiatedVersion, out IntPtr phClientHandle);
 
@@ -59,8 +56,6 @@ public class LiveHardwareMonitor : IDisposable
     [DllImport("wlanapi.dll")]
     private static extern void WlanFreeMemory(IntPtr pMemory);
 
-    private const int RelationCache = 2;
-    private const int ERROR_INSUFFICIENT_BUFFER = 122;
     private const uint WlanIntfOpcodeCurrentConnection = 7;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -213,7 +208,6 @@ public class LiveHardwareMonitor : IDisposable
     private PerformanceCounter? _diskWriteCounter;
     private readonly Dictionary<string, (PerformanceCounter Read, PerformanceCounter Write)> _perDriveIoCounters = new(StringComparer.OrdinalIgnoreCase);
     private readonly float _cpuBaseClockMhz = 0f;
-    private readonly int _detectedL3CacheMb = 0;
 
     public bool IsKernelDriverAvailable => PawnIoDriverService.IsInstalled();
 
@@ -249,8 +243,6 @@ public class LiveHardwareMonitor : IDisposable
             }
         }
         catch { }
-
-        _detectedL3CacheMb = DiscoverCpuL3CacheMb();
 
         try
         {
@@ -902,15 +894,6 @@ public class LiveHardwareMonitor : IDisposable
                 ? new SensorWebValue { Value = Math.Round(cpuClock).ToString(), Unit = "MHz", Percent = Math.Clamp(cpuClock / 5450f * 100, 0, 100) }
                 : NotAvailable();
 
-            dict["cpu_vcache"] = _detectedL3CacheMb > 0
-                ? new SensorWebValue
-                {
-                    Value = $"{_detectedL3CacheMb} MB",
-                    Unit = _cpuName.Contains("X3D", StringComparison.OrdinalIgnoreCase) ? "3D V-Cache" : "L3 Cache",
-                    Percent = 100
-                }
-                : NotAvailable();
-
             dict["cpu_hot_core"] = cpuHotCore >= 0
                 ? new SensorWebValue { Value = Math.Round(cpuHotCore).ToString(), Unit = "°C", Percent = Math.Clamp(cpuHotCore, 0, 100) }
                 : NotAvailable();
@@ -1319,64 +1302,6 @@ public class LiveHardwareMonitor : IDisposable
                 Percent = Math.Clamp(drv.Value.FreeGb / Math.Max(1f, drv.Value.TotalGb) * 100, 0, 100)
             }
             : NotAvailable();
-    }
-
-    private static int DiscoverCpuL3CacheMb()
-    {
-        uint len = 0;
-        GetLogicalProcessorInformationEx(RelationCache, IntPtr.Zero, ref len);
-        if (len == 0 || Marshal.GetLastWin32Error() != ERROR_INSUFFICIENT_BUFFER)
-            return 0;
-
-        IntPtr buffer = Marshal.AllocHGlobal((int)len);
-        try
-        {
-            if (!GetLogicalProcessorInformationEx(RelationCache, buffer, ref len))
-                return 0;
-
-            var seenMasks = new HashSet<(ushort Group, ulong Mask)>();
-            long totalBytes = 0;
-            int offset = 0;
-
-            while (offset + 48 <= len)
-            {
-                IntPtr ptr = IntPtr.Add(buffer, offset);
-                int relationship = Marshal.ReadInt32(ptr, 0);
-                int size = Marshal.ReadInt32(ptr, 4);
-                if (size <= 0) break;
-
-                if (relationship == RelationCache)
-                {
-                    byte level = Marshal.ReadByte(ptr, 8);
-                    uint cacheSize = (uint)Marshal.ReadInt32(ptr, 12);
-                    int cacheType = Marshal.ReadInt32(ptr, 16);
-
-                    // GroupMask (GROUP_AFFINITY) sits at offset 40 on x64 (UIntPtr Mask + ushort Group)
-                    ulong mask = IntPtr.Size == 8 ? (ulong)Marshal.ReadInt64(ptr, 40) : (uint)Marshal.ReadInt32(ptr, 40);
-                    ushort group = (ushort)Marshal.ReadInt16(ptr, 40 + IntPtr.Size);
-
-                    if (level == 3 && (cacheType == 0 || cacheType == 2) && cacheSize > 0)
-                    {
-                        if (seenMasks.Add((group, mask)))
-                        {
-                            totalBytes += cacheSize;
-                        }
-                    }
-                }
-
-                offset += size;
-            }
-
-            return totalBytes > 0 ? (int)Math.Round(totalBytes / (1024.0 * 1024.0)) : 0;
-        }
-        catch
-        {
-            return 0;
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buffer);
-        }
     }
 
     private static int GetWifiSignalQuality()

@@ -566,6 +566,59 @@ public partial class MainWindow : Window
         });
     }
 
+    private static Button CreateDarkDialogButton(
+        string content,
+        System.Windows.Media.Brush bg,
+        System.Windows.Media.Brush fg,
+        System.Windows.Media.Brush borderBrush,
+        Thickness borderThickness,
+        System.Windows.Media.Brush? hoverBg = null)
+    {
+        var template = new ControlTemplate(typeof(Button));
+        var borderFactory = new FrameworkElementFactory(typeof(Border), "bd");
+        borderFactory.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        borderFactory.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+        borderFactory.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+        borderFactory.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+        borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+
+        var contentFactory = new FrameworkElementFactory(typeof(ContentPresenter));
+        contentFactory.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        contentFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        borderFactory.AppendChild(contentFactory);
+        template.VisualTree = borderFactory;
+
+        var defaultHoverBg = hoverBg ?? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(30, 41, 59));
+        var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hoverTrigger.Setters.Add(new Setter(Border.BackgroundProperty, defaultHoverBg, "bd"));
+        template.Triggers.Add(hoverTrigger);
+
+        var pressedTrigger = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
+        pressedTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.85, "bd"));
+        template.Triggers.Add(pressedTrigger);
+
+        var disabledBg = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(15, 23, 42));
+        var disabledBorder = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(30, 41, 59));
+        var disabledFg = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 116, 139));
+        var disabledTrigger = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
+        disabledTrigger.Setters.Add(new Setter(Border.BackgroundProperty, disabledBg, "bd"));
+        disabledTrigger.Setters.Add(new Setter(Border.BorderBrushProperty, disabledBorder, "bd"));
+        disabledTrigger.Setters.Add(new Setter(Border.OpacityProperty, 0.65, "bd"));
+        disabledTrigger.Setters.Add(new Setter(Control.ForegroundProperty, disabledFg));
+        template.Triggers.Add(disabledTrigger);
+
+        return new Button
+        {
+            Content = content,
+            Background = bg,
+            Foreground = fg,
+            BorderBrush = borderBrush,
+            BorderThickness = borderThickness,
+            Template = template,
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+    }
+
     private void ShowAutoStandbyThresholdDialog()
     {
         if (_thresholdDialog != null)
@@ -616,16 +669,9 @@ public partial class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        var closeBtn = new Button
-        {
-            Content = "✕",
-            Width = 26,
-            Height = 24,
-            Background = surfaceBg,
-            Foreground = textMuted,
-            BorderThickness = new Thickness(0),
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
+        var closeBtn = CreateDarkDialogButton("✕", surfaceBg, textMuted, borderSlate, new Thickness(0));
+        closeBtn.Width = 26;
+        closeBtn.Height = 24;
         closeBtn.Click += (_, _) => dlg.Close();
 
         var headerGrid = new Grid { Margin = new Thickness(16, 12, 12, 10) };
@@ -742,31 +788,17 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 16)
         };
 
-        var cancelBtn = new Button
-        {
-            Content = "İptal",
-            Width = 86,
-            Height = 30,
-            Background = surfaceBg,
-            Foreground = textLight,
-            BorderBrush = borderSlate,
-            BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 8, 0),
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
+        var cancelBtn = CreateDarkDialogButton("İptal", surfaceBg, textLight, borderSlate, new Thickness(1));
+        cancelBtn.Width = 86;
+        cancelBtn.Height = 30;
+        cancelBtn.Margin = new Thickness(0, 0, 8, 0);
         cancelBtn.Click += (_, _) => dlg.Close();
 
-        var saveBtn = new Button
-        {
-            Content = "Kaydet",
-            Width = 96,
-            Height = 30,
-            Background = cyanHover,
-            Foreground = bgDark,
-            FontWeight = FontWeights.Bold,
-            BorderThickness = new Thickness(0),
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
+        var cyanSaveHover = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(34, 211, 238));
+        var saveBtn = CreateDarkDialogButton("Kaydet", cyanHover, bgDark, cyanHover, new Thickness(0), cyanSaveHover);
+        saveBtn.Width = 96;
+        saveBtn.Height = 30;
+        saveBtn.FontWeight = FontWeights.Bold;
 
         void TrySave()
         {
@@ -839,7 +871,7 @@ public partial class MainWindow : Window
         dlg.Activate();
     }
 
-    private void RealExitApplication()
+    private void RealExitApplication(bool forceProcessExit = false)
     {
         if (_isExplicitExit) return;
         _isExplicitExit = true;
@@ -850,6 +882,10 @@ public partial class MainWindow : Window
         _liveMonitor.Stop();
         _liveMonitor.Dispose();
         System.Windows.Application.Current.Shutdown();
+        if (forceProcessExit)
+        {
+            Environment.Exit(0);
+        }
     }
 
     private async Task CheckForUpdatesOnStartupAsync()
@@ -860,7 +896,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 3, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 4, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SendFooterMetaToWeb();
         }
@@ -875,7 +911,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 3, 0);
+        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 4, 0);
         string currentVerText = $"v{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
         bool isMsi = UpdateService.IsMsiInstalled();
 
@@ -921,16 +957,9 @@ public partial class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        var closeBtn = new Button
-        {
-            Content = "✕",
-            Width = 26,
-            Height = 24,
-            Background = surfaceBg,
-            Foreground = textMuted,
-            BorderThickness = new Thickness(0),
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
+        var closeBtn = CreateDarkDialogButton("✕", surfaceBg, textMuted, borderSlate, new Thickness(0));
+        closeBtn.Width = 26;
+        closeBtn.Height = 24;
         closeBtn.Click += (_, _) => dlg.Close();
 
         var headerGrid = new Grid { Margin = new Thickness(16, 12, 12, 10) };
@@ -1009,46 +1038,40 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 8)
         };
 
-        var btnCheck = new Button
-        {
-            Content = T("🔄 Yeniden Kontrol Et", "🔄 Check Again"),
-            Height = 30,
-            Padding = new Thickness(12, 0, 12, 0),
-            Background = surfaceBg,
-            Foreground = textLight,
-            BorderBrush = borderSlate,
-            BorderThickness = new Thickness(1),
-            Margin = new Thickness(0, 0, 8, 0),
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
+        var btnCheck = CreateDarkDialogButton(
+            T("🔄 Yeniden Kontrol Et", "🔄 Check Again"),
+            surfaceBg,
+            textLight,
+            borderSlate,
+            new Thickness(1));
+        btnCheck.Height = 30;
+        btnCheck.Padding = new Thickness(12, 0, 12, 0);
+        btnCheck.Margin = new Thickness(0, 0, 8, 0);
 
-        var btnAction = new Button
-        {
-            Content = isMsi ? T("⬇️ İndir ve Güncelle", "⬇️ Download & Update") : T("⬇️ Portable ZIP İndir", "⬇️ Download Portable ZIP"),
-            Height = 30,
-            Padding = new Thickness(14, 0, 14, 0),
-            Background = primaryBtnBg,
-            Foreground = System.Windows.Media.Brushes.White,
-            FontWeight = FontWeights.Bold,
-            BorderThickness = new Thickness(0),
-            Visibility = Visibility.Collapsed,
-            Margin = new Thickness(0, 0, 8, 0),
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
+        var primaryHoverBg = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(6, 182, 212));
+        var btnAction = CreateDarkDialogButton(
+            isMsi ? T("⬇️ İndir ve Güncelle", "⬇️ Download & Update") : T("⬇️ Portable ZIP İndir", "⬇️ Download Portable ZIP"),
+            primaryBtnBg,
+            System.Windows.Media.Brushes.White,
+            primaryBtnBg,
+            new Thickness(0),
+            primaryHoverBg);
+        btnAction.Height = 30;
+        btnAction.Padding = new Thickness(14, 0, 14, 0);
+        btnAction.FontWeight = FontWeights.Bold;
+        btnAction.Visibility = Visibility.Collapsed;
+        btnAction.Margin = new Thickness(0, 0, 8, 0);
 
         string? downloadedFilePath = null;
-        var btnOpenFolder = new Button
-        {
-            Content = T("📂 Klasörü Aç", "📂 Open Folder"),
-            Height = 30,
-            Padding = new Thickness(12, 0, 12, 0),
-            Background = surfaceBg,
-            Foreground = greenBrush,
-            BorderBrush = borderSlate,
-            BorderThickness = new Thickness(1),
-            Visibility = Visibility.Collapsed,
-            Cursor = System.Windows.Input.Cursors.Hand
-        };
+        var btnOpenFolder = CreateDarkDialogButton(
+            T("📂 Klasörü Aç", "📂 Open Folder"),
+            surfaceBg,
+            greenBrush,
+            borderSlate,
+            new Thickness(1));
+        btnOpenFolder.Height = 30;
+        btnOpenFolder.Padding = new Thickness(12, 0, 12, 0);
+        btnOpenFolder.Visibility = Visibility.Collapsed;
         btnOpenFolder.Click += (_, _) =>
         {
             if (!string.IsNullOrWhiteSpace(downloadedFilePath) && File.Exists(downloadedFilePath))
@@ -1191,7 +1214,7 @@ public partial class MainWindow : Window
                         UseShellExecute = false
                     });
                     dlg.Close();
-                    RealExitApplication();
+                    RealExitApplication(forceProcessExit: true);
                     return;
                 }
                 else
