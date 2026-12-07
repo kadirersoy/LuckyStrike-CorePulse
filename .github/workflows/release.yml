@@ -1,10 +1,12 @@
 name: CorePulse CI/CD Build Job
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.4.0). Leave empty to read Version from CorePulse.App.csproj.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -40,8 +42,14 @@ jobs:
       - name: Build MSI Installer and Portable ZIP
         shell: powershell
         run: |
-          $rawVer = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { "1.0.0" }
+          $rawVer = if ("${{ inputs.tag }}" -ne "") {
+            "${{ inputs.tag }}".TrimStart('v', 'V')
+          } else {
+            ([xml](Get-Content "src/CorePulse.App/CorePulse.App.csproj")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          }
+          if (-not $rawVer) { $rawVer = "1.0.0" }
           $wixVer = if ($rawVer -match '^\d+\.\d+\.\d+$') { "$rawVer.0" } else { $rawVer }
+          "RELEASE_TAG=v$rawVer" | Out-File -FilePath $env:GITHUB_ENV -Append
 
           $zipName = "CorePulse_v${rawVer}_Portable.zip"
           $msiName = "CorePulse_v${rawVer}_Setup.msi"
@@ -59,10 +67,11 @@ jobs:
           Write-Output "Created $msiName"
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
-          name: CorePulse ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: CorePulse ${{ env.RELEASE_TAG }}
           body_path: RELEASE_NOTES.md
           files: |
             CorePulse_*_Portable.zip
