@@ -30,6 +30,7 @@ public class ConfigService
                 {
                     settings.AutoStandbyFreeThresholdPercent = Math.Clamp(settings.AutoStandbyFreeThresholdPercent, 1, 50);
                     settings.Language = string.Equals(settings.Language, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "tr";
+                    settings.PollingIntervalMs = NormalizePollingInterval(settings.PollingIntervalMs);
                     return settings;
                 }
             }
@@ -58,5 +59,17 @@ public class ConfigService
         {
             Console.WriteLine($"[ConfigService] Config yazma hatası: {ex.Message}");
         }
+    }
+
+    public static int NormalizePollingInterval(int intervalMs)
+    {
+        return intervalMs switch
+        {
+            500 or 1000 or 2000 or 5000 => intervalMs,
+            <= 750 => 500,
+            <= 1500 => 1000,
+            <= 3500 => 2000,
+            _ => 5000
+        };
     }
 }

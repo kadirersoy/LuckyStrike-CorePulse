@@ -13,13 +13,14 @@ public static class PawnIoDriverService
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/namazso/PawnIO.Setup/releases/latest";
     private const string FallbackSetupUrl = "https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe";
 
-    private static readonly HttpClient Http = CreateHttpClient();
+    private static readonly HttpClient ApiHttp = CreateHttpClient(TimeSpan.FromSeconds(15));
+    private static readonly HttpClient DownloadHttp = CreateHttpClient(TimeSpan.FromMinutes(5));
 
-    private static HttpClient CreateHttpClient()
+    private static HttpClient CreateHttpClient(TimeSpan timeout)
     {
         var client = new HttpClient
         {
-            Timeout = TimeSpan.FromSeconds(15)
+            Timeout = timeout
         };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("CorePulse-App");
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
@@ -59,7 +60,7 @@ public static class PawnIoDriverService
             string downloadUrl = await ResolveSetupDownloadUrlAsync(ct).ConfigureAwait(false);
 
             onProgress?.Invoke(isEnglish ? "Downloading PawnIO installer..." : "PawnIO kurulum dosyası indiriliyor...");
-            using (var resp = await Http.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            using (var resp = await DownloadHttp.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
             {
                 resp.EnsureSuccessStatusCode();
                 await using var netStream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
@@ -133,7 +134,7 @@ public static class PawnIoDriverService
     {
         try
         {
-            using var resp = await Http.GetAsync(LatestReleaseApiUrl, ct).ConfigureAwait(false);
+            using var resp = await ApiHttp.GetAsync(LatestReleaseApiUrl, ct).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
                 return FallbackSetupUrl;
 

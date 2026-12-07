@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="tr" class="dark">
 <head>
   <meta charset="UTF-8">
@@ -6,595 +6,7 @@
   <title>CorePulse - Modular Hardware Monitor</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    /* ==================== COREPULSE FULL OFFLINE STANDALONE STYLES ==================== */
-
-    /* Custom Dashboards & Floating Widgets */
-    .floating-widget {
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 20px rgba(6, 182, 212, 0.2) !important;
-    }
-    .flex-1 { flex: 1 1 0% !important; }
-    .flex-wrap { flex-wrap: wrap !important; }
-    .pointer-events-none { pointer-events: none !important; }
-    .pointer-events-auto { pointer-events: auto !important; }
-    .z-40 { z-index: 40 !important; }
-    .rounded-3xl { border-radius: 1.5rem !important; }
-    .max-w-lg { max-width: 32rem !important; }
-    .max-w-3xl { max-width: 48rem !important; }
-    .max-w-4xl { max-width: 56rem !important; }
-    .max-h-\[50vh\] { max-height: 50vh !important; }
-    .max-h-\[60vh\] { max-height: 60vh !important; }
-    .max-h-\[90vh\] { max-height: 90vh !important; }
-    .max-h-\[92vh\] { max-height: 92vh !important; }
-    .max-h-56 { max-height: 14rem !important; }
-    .overflow-x-auto { overflow-x: auto !important; }
-    .bg-black\/80 { background-color: rgba(0, 0, 0, 0.82) !important; }
-    .bg-black\/85 { background-color: rgba(0, 0, 0, 0.86) !important; }
-    .backdrop-blur-sm { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)) !important; }
-    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-    .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-    @media (min-width: 640px) {
-      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-      .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-      .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-    }
-    @media (min-width: 768px) {
-      .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-    }
-    @media (min-width: 1024px) {
-      .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-      .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
-    }    *, ::before, ::after {
-      box-sizing: border-box;
-      border-width: 0;
-      border-style: solid;
-      border-color: #1e293b;
-    }
-    
-    html, body {
-      margin: 0;
-      padding: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #0b0f17 !important;
-      color: #94a3b8;
-      user-select: none;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .font-mono { font-family: 'JetBrains Mono', monospace !important; }
-    .font-sans { font-family: 'Inter', sans-serif !important; }
-
-    /* Core Display & Layout */
-    .block { display: block !important; }
-    .inline-block { display: inline-block !important; }
-    .flex { display: flex !important; }
-    .inline-flex { display: inline-flex !important; }
-    .grid { display: grid !important; }
-    .hidden, [hidden] { display: none !important; }
-    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-    .flex-col { flex-direction: column !important; }
-    .flex-row { flex-direction: row !important; }
-    .items-center { align-items: center !important; }
-    .items-start { align-items: flex-start !important; }
-    .justify-between { justify-content: space-between !important; }
-    .justify-center { justify-content: center !important; }
-    .justify-end { justify-content: flex-end !important; }
-    .text-center { text-align: center !important; }
-    .text-right { text-align: right !important; }
-    .text-left { text-align: left !important; }
-    .w-full { width: 100% !important; }
-    .h-full { height: 100% !important; }
-    .relative { position: relative !important; }
-    .absolute { position: absolute !important; }
-    .fixed { position: fixed !important; }
-    .inset-0 { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; }
-    .z-10 { z-index: 10 !important; }
-    .z-50 { z-index: 50 !important; }
-    .overflow-hidden { overflow: hidden !important; }
-    .truncate { overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
-    .cursor-pointer { cursor: pointer !important; }
-    .cursor-default { cursor: default !important; }
-    .min-h-\[175px\] { min-height: 175px !important; }
-    .max-h-\[85vh\] { max-height: 85vh !important; }
-    .max-h-\[400px\] { max-height: 400px !important; }
-    .max-h-\[360px\] { max-height: 360px !important; }
-    .max-w-2xl { max-width: 42rem !important; }
-    .max-w-md { max-width: 28rem !important; }
-    .overflow-y-auto { overflow-y: auto !important; }
-
-    /* CRITICAL: CIRCULAR GAUGE SVG PROTECTION */
-    .metric-slot svg, .metric-gauge svg {
-      width: 56px !important;
-      height: 56px !important;
-      max-width: 56px !important;
-      max-height: 56px !important;
-      transform: rotate(-90deg);
-    }
-    .metric-slot .relative.w-20, .w-20.h-20 {
-      width: 72px !important;
-      height: 72px !important;
-      max-width: 72px !important;
-      max-height: 72px !important;
-      position: relative !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-    }
-    .metric-slot .w-20.h-20 svg {
-      width: 72px !important;
-      height: 72px !important;
-      max-width: 72px !important;
-      max-height: 72px !important;
-      transform: rotate(-90deg);
-    }
-    .metric-slot .relative.w-14, .w-14.h-14 {
-      width: 56px !important;
-      height: 56px !important;
-      max-width: 56px !important;
-      max-height: 56px !important;
-      position: relative !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-    }
-    [id^="min-card"] .relative.w-16, .w-16.h-16 {
-      width: 64px !important;
-      height: 64px !important;
-      max-width: 64px !important;
-      max-height: 64px !important;
-      position: relative !important;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-    }
-    [id^="min-card"] svg {
-      width: 64px !important;
-      height: 64px !important;
-      max-width: 64px !important;
-      max-height: 64px !important;
-      transform: rotate(-90deg);
-    }
-    .w-14 { width: 56px !important; }
-    .h-14 { height: 56px !important; }
-    .w-16 { width: 64px !important; }
-    .h-16 { height: 64px !important; }
-    .w-10 { width: 40px !important; }
-    .h-10 { height: 40px !important; }
-    .w-5 { width: 20px !important; }
-    .h-5 { height: 20px !important; }
-    .w-4 { width: 16px !important; }
-    .h-4 { height: 16px !important; }
-    .w-2\.5 { width: 10px !important; }
-    .h-2\.5 { height: 10px !important; }
-    .w-2 { width: 8px !important; }
-    .h-2 { height: 8px !important; }
-    .w-1\.5 { width: 6px !important; }
-    .h-1\.5 { height: 6px !important; }
-
-    /* Spacing & Gaps */
-    .gap-1 { gap: 0.25rem !important; }
-    .gap-1\.5 { gap: 0.375rem !important; }
-    .gap-2 { gap: 0.5rem !important; }
-    .gap-2\.5 { gap: 0.625rem !important; }
-    .gap-3 { gap: 0.75rem !important; }
-    .gap-4 { gap: 1rem !important; }
-    
-    .p-1 { padding: 0.25rem !important; }
-    .p-1\.5 { padding: 0.375rem !important; }
-    .p-2 { padding: 0.5rem !important; }
-    .p-2\.5 { padding: 0.625rem !important; }
-    .p-3 { padding: 0.75rem !important; }
-    .p-4 { padding: 1rem !important; }
-    .p-5 { padding: 1.25rem !important; }
-    .p-6 { padding: 1.5rem !important; }
-    
-    .px-1 { padding-left: 0.25rem !important; padding-right: 0.25rem !important; }
-    .px-2 { padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
-    .px-2\.5 { padding-left: 0.625rem !important; padding-right: 0.625rem !important; }
-    .px-3 { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
-    .px-3\.5 { padding-left: 0.875rem !important; padding-right: 0.875rem !important; }
-    .px-4 { padding-left: 1rem !important; padding-right: 1rem !important; }
-    
-    .py-0\.5 { padding-top: 0.125rem !important; padding-bottom: 0.125rem !important; }
-    .py-1 { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
-    .py-1\.5 { padding-top: 0.375rem !important; padding-bottom: 0.375rem !important; }
-    .py-2 { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
-    .py-2\.5 { padding-top: 0.625rem !important; padding-bottom: 0.625rem !important; }
-    .py-3 { padding-top: 0.75rem !important; padding-bottom: 0.75rem !important; }
-
-    .pt-2 { padding-top: 0.5rem !important; }
-    .pt-3 { padding-top: 0.75rem !important; }
-    .pb-1 { padding-bottom: 0.25rem !important; }
-    .pb-2 { padding-bottom: 0.5rem !important; }
-    .pb-3 { padding-bottom: 0.75rem !important; }
-    .pb-4 { padding-bottom: 1rem !important; }
-    
-    .mb-1 { margin-bottom: 0.25rem !important; }
-    .mb-2 { margin-bottom: 0.5rem !important; }
-    .mb-3 { margin-bottom: 0.75rem !important; }
-    .mb-4 { margin-bottom: 1rem !important; }
-    .mt-0\.5 { margin-top: 0.125rem !important; }
-    .mt-1 { margin-top: 0.25rem !important; }
-    .mt-2 { margin-top: 0.5rem !important; }
-    .mt-2\.5 { margin-top: 0.625rem !important; }
-    .mt-3 { margin-top: 0.75rem !important; }
-    .mt-4 { margin-top: 1rem !important; }
-    .my-0\.5 { margin-top: 0.125rem !important; margin-bottom: 0.125rem !important; }
-    .my-auto { margin-top: auto !important; margin-bottom: auto !important; }
-    .ml-0\.5 { margin-left: 0.125rem !important; }
-    .-top-1\.5 { top: -0.375rem !important; }
-    .-right-1\.5 { right: -0.375rem !important; }
-
-    .space-y-1 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem !important; }
-    .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem !important; }
-    .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem !important; }
-    .space-y-2\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.625rem !important; }
-    .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem !important; }
-    .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem !important; }
-
-    /* Borders & Radius */
-    .rounded { border-radius: 0.25rem !important; }
-    .rounded-md { border-radius: 0.375rem !important; }
-    .rounded-lg { border-radius: 0.5rem !important; }
-    .rounded-xl { border-radius: 0.75rem !important; }
-    .rounded-2xl { border-radius: 1rem !important; }
-    .rounded-full { border-radius: 9999px !important; }
-    .border { border-width: 1px !important; border-style: solid !important; }
-    .border-2 { border-width: 2px !important; border-style: solid !important; }
-    .border-b { border-bottom-width: 1px !important; border-bottom-style: solid !important; }
-    .border-t { border-top-width: 1px !important; border-top-style: solid !important; }
-    .border-dashed { border-style: dashed !important; }
-
-    /* Color Palette */
-    .bg-\[\#0b0f17\] { background-color: #0b0f17 !important; }
-    .bg-\[\#111622\] { background-color: #111622 !important; }
-    .bg-slate-950 { background-color: #020617 !important; }
-    .bg-slate-950\/50 { background-color: rgba(2, 6, 23, 0.5) !important; }
-    .bg-slate-950\/80 { background-color: rgba(2, 6, 23, 0.8) !important; }
-    .bg-slate-900 { background-color: #0f172a !important; }
-    .bg-slate-900\/60 { background-color: rgba(15, 23, 42, 0.6) !important; }
-    .bg-slate-900\/70 { background-color: rgba(15, 23, 42, 0.7) !important; }
-    .bg-slate-900\/80 { background-color: rgba(15, 23, 42, 0.8) !important; }
-    .bg-slate-800 { background-color: #1e293b !important; }
-    .bg-slate-800\/60 { background-color: rgba(30, 41, 59, 0.6) !important; }
-    .bg-slate-800\/70 { background-color: rgba(30, 41, 59, 0.7) !important; }
-    .bg-slate-700 { background-color: #334155 !important; }
-    .bg-cyan-950\/60 { background-color: rgba(8, 51, 68, 0.6) !important; }
-    .bg-cyan-950\/80 { background-color: rgba(8, 51, 68, 0.8) !important; }
-    .bg-cyan-700 { background-color: #0e7490 !important; }
-    .bg-cyan-600 { background-color: #0891b2 !important; }
-    .bg-cyan-500 { background-color: #06b6d4 !important; }
-    .bg-cyan-400 { background-color: #22d3ee !important; }
-    .bg-emerald-500 { background-color: #10b981 !important; }
-    .bg-emerald-400 { background-color: #34d399 !important; }
-    .bg-yellow-400 { background-color: #facc15 !important; }
-    .bg-amber-400 { background-color: #fbbf24 !important; }
-    .bg-rose-600 { background-color: #e11d48 !important; }
-    .bg-rose-500 { background-color: #f43f5e !important; }
-    .bg-white { background-color: #ffffff !important; }
-    
-    .hover\:bg-slate-800:hover { background-color: #1e293b !important; }
-    .hover\:bg-slate-800\/70:hover { background-color: rgba(30, 41, 59, 0.7) !important; }
-    .hover\:bg-cyan-700:hover { background-color: #0e7490 !important; }
-    .hover\:bg-cyan-600:hover { background-color: #0891b2 !important; }
-    .hover\:bg-cyan-950\/60:hover { background-color: rgba(8, 51, 68, 0.6) !important; }
-    .hover\:bg-rose-500:hover { background-color: #f43f5e !important; }
-
-    /* Border Colors */
-    .border-slate-800 { border-color: #1e293b !important; }
-    .border-slate-800\/80 { border-color: rgba(30, 41, 59, 0.8) !important; }
-    .border-slate-800\/60 { border-color: rgba(30, 41, 59, 0.6) !important; }
-    .border-slate-700 { border-color: #334155 !important; }
-    .border-slate-700\/80 { border-color: rgba(51, 65, 85, 0.8) !important; }
-    .border-cyan-500 { border-color: #06b6d4 !important; }
-    .border-cyan-400 { border-color: #22d3ee !important; }
-    .border-cyan-400\/30 { border-color: rgba(34, 211, 238, 0.3) !important; }
-    .border-cyan-800\/50 { border-color: rgba(21, 94, 117, 0.5) !important; }
-    .border-cyan-700\/50 { border-color: rgba(14, 116, 144, 0.5) !important; }
-    .border-white { border-color: #ffffff !important; }
-    .hover\:border-cyan-500:hover { border-color: #06b6d4 !important; }
-    .hover\:border-slate-700:hover { border-color: #334155 !important; }
-
-    /* Text Colors */
-    .text-white { color: #ffffff !important; }
-    .text-slate-200 { color: #e2e8f0 !important; }
-    .text-slate-300 { color: #cbd5e1 !important; }
-    .text-slate-400 { color: #94a3b8 !important; }
-    .text-slate-500 { color: #64748b !important; }
-    .text-cyan-400 { color: #22d3ee !important; }
-    .text-cyan-300 { color: #67e8f9 !important; }
-    .text-cyan-500 { color: #06b6d4 !important; }
-    .text-emerald-400 { color: #34d399 !important; }
-    .text-yellow-400 { color: #facc15 !important; }
-    .text-amber-400 { color: #fbbf24 !important; }
-    .text-rose-400 { color: #fb7185 !important; }
-    .hover\:text-white:hover { color: #ffffff !important; }
-    .hover\:text-cyan-300:hover { color: #67e8f9 !important; }
-    .hover\:text-cyan-400:hover { color: #22d3ee !important; }
-
-    /* Typography */
-    .text-\[8px\] { font-size: 8px !important; }
-    .text-\[10px\] { font-size: 10px !important; }
-    .text-\[11px\] { font-size: 11px !important; }
-    .text-xs { font-size: 0.75rem !important; line-height: 1rem !important; }
-    .text-sm { font-size: 0.875rem !important; line-height: 1.25rem !important; }
-    .text-base { font-size: 1rem !important; line-height: 1.5rem !important; }
-    .font-normal { font-weight: 400 !important; }
-    .font-medium { font-weight: 500 !important; }
-    .font-semibold { font-weight: 600 !important; }
-    .font-bold { font-weight: 700 !important; }
-    .uppercase { text-transform: uppercase !important; }
-    .tracking-wider { letter-spacing: 0.05em !important; }
-    .tracking-wide { letter-spacing: 0.025em !important; }
-    .leading-none { line-height: 1 !important; }
-
-    /* Shadows & Effects */
-    .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5) !important; }
-    .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3) !important; }
-    .shadow-sm { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important; }
-    .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7) !important; }
-    .shadow-cyan-950\/50 { box-shadow: 0 10px 15px -3px rgba(8, 51, 68, 0.5) !important; }
-    
-    /* Progress Bars & Gradients */
-    .bg-gradient-to-r { background-size: 100% 100%; }
-    .from-blue-500.to-cyan-400 { background: linear-gradient(to right, #3b82f6, #22d3ee) !important; }
-    .from-emerald-500.to-yellow-400 { background: linear-gradient(to right, #10b981, #facc15) !important; }
-        .from-emerald-500.to-teal-400 { background: linear-gradient(to right, #10b981, #2dd4bf) !important; }
-    .from-cyan-500.to-teal-400 { background: linear-gradient(to right, #06b6d4, #2dd4bf) !important; }
-    .from-teal-500.to-emerald-400 { background: linear-gradient(to right, #14b8a6, #10b981) !important; }
-    .from-blue-500.to-indigo-500 { background: linear-gradient(to right, #3b82f6, #6366f1) !important; }
-    .from-cyan-500.to-emerald-400 { background: linear-gradient(to right, #06b6d4, #34d399) !important; }
-    .from-blue-500.to-indigo-500 { background: linear-gradient(to right, #3b82f6, #6366f1) !important; }
-    .from-purple-500.to-cyan-400 { background: linear-gradient(to right, #a855f7, #22d3ee) !important; }
-    .from-amber-500.to-rose-500 { background: linear-gradient(to right, #f59e0b, #f43f5e) !important; }
-    .from-emerald-500.to-cyan-400 { background: linear-gradient(to right, #10b981, #22d3ee) !important; }
-    .from-cyan-600.via-blue-600.to-indigo-600 { background: linear-gradient(to top right, #0891b2, #2563eb, #4f46e5) !important; }
-    
-    /* Responsive Media Queries */
-    @media (min-width: 768px) {
-      .md\:flex-row { flex-direction: row !important; }
-      .md\:items-center { align-items: center !important; }
-    }
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #0b0f17;
-      color: #94a3b8;
-      user-select: none;
-    }
-    .font-mono {
-      font-family: 'JetBrains Mono', monospace;
-    }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0b0f17; }
-    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #334155; }
-
-    /* Fluid Responsive 12-Column Grid Card Layout */
-    .dashboard-fluid-container {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      gap: 0.875rem;
-      width: 100%;
-      align-items: stretch;
-    }
-    .card-item {
-      grid-column: span 12 / span 12;
-      width: 100%;
-      min-width: 0;
-      max-width: none;
-      min-height: 330px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-      position: relative;
-      box-sizing: border-box;
-    }
-    .card-item:hover {
-      border-color: rgba(51, 65, 85, 0.95) !important;
-    }
-    .card-hidden {
-      display: none !important;
-    }
-    .w-20 { width: 4.5rem !important; }
-    .h-20 { height: 4.5rem !important; }
-    .bg-\[\#0d131f\] { background-color: #0d131f !important; }
-    .bg-\[\#121826\] { background-color: #0d131f !important; }
-
-    /* Metrik Alanları (Kilitliyken Tamamen Sade, İmleç Normal, Düzenleme Gizli) */
-    .metric-slot {
-      position: relative;
-      transition: all 0.18s ease;
-      cursor: default;
-    }
-
-    /* Kart Başlıkları */
-    .card-item h2 {
-      cursor: default;
-    }
-    .card-unlocked h2 {
-      cursor: pointer;
-    }
-    .card-unlocked h2:hover {
-      color: #22d3ee;
-    }
-
-    /* Sadece Kilit Açıldığında (.card-unlocked) Tıklama ve Kaldırma (✕) Butonu Aktifleşir */
-    .card-unlocked .metric-slot {
-      cursor: pointer;
-    }
-    .card-unlocked .metric-slot:hover {
-      border-color: rgba(6, 182, 212, 0.7) !important;
-      background-color: rgba(15, 23, 42, 0.9) !important;
-    }
-    .card-unlocked .metric-slot:hover .slot-remove-btn {
-      display: flex !important;
-    }
-        /* Lock State Rules: Header actions (🔒, ⚙️), remove buttons (✕), resize bars and add buttons are HIDDEN when locked */
-    .card-header-actions {
-      display: none !important;
-    }
-    .card-unlocked .card-header-actions {
-      display: flex !important;
-    }
-    .slot-remove-btn {
-      display: none !important;
-    }
-    .card-unlocked .metric-slot:hover .slot-remove-btn {
-      display: flex !important;
-    }
-    .card-resize-bar,
-    .card-add-metric-bar {
-      display: none !important;
-    }
-    .card-unlocked .card-resize-bar,
-    .card-unlocked .card-add-metric-bar {
-      display: flex !important;
-    }
-
-    /* Kilit Açık Durumunda Kart Stili */
-    .card-unlocked {
-      border-color: rgba(6, 182, 212, 0.6) !important;
-      box-shadow: 0 0 16px rgba(6, 182, 212, 0.15) !important;
-    }
-
-    /* Sürükle Bırak Efektleri */
-    .drag-over {
-      border: 2px dashed #06b6d4 !important;
-      background-color: rgba(6, 182, 212, 0.05) !important;
-      transform: scale(1.01);
-    }
-    .dragging {
-      opacity: 0.45;
-      transform: scale(0.98);
-    }
-    .slot-dragging {
-      opacity: 0.4;
-      border: 1px dashed #06b6d4 !important;
-    }
-    .slot-drag-over {
-      border-color: #38bdf8 !important;
-      background-color: rgba(56, 189, 248, 0.1) !important;
-    }
-  
-    /* ==================== GLOBAL LOCK & UNLOCK OVERRIDES (SUPREME SPECIFICITY) ==================== */
-    .card-item:not(.card-unlocked) .card-header-actions,
-    .card-item:not(.card-unlocked) .btn-card-lock,
-    .card-item:not(.card-unlocked) .card-resize-bar,
-    .card-item:not(.card-unlocked) .card-add-metric-bar,
-    .card-item:not(.card-unlocked) .slot-remove-btn {
-      display: none !important;
-    }
-
-    .card-unlocked .card-header-actions {
-      display: flex !important;
-    }
-    .card-unlocked .card-resize-bar {
-      display: flex !important;
-    }
-    .card-unlocked .card-add-metric-bar {
-      display: flex !important;
-    }
-    .card-unlocked .metric-slot:hover .slot-remove-btn {
-      display: flex !important;
-    }
-
-    /* ==================== DESKTOP APP SHELL & SLIM STATUS FOOTER ==================== */
-    html, body {
-      height: 100% !important;
-      overflow: hidden !important;
-    }
-    body.app-shell-body {
-      display: flex !important;
-      flex-direction: column !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      background-color: #0b0f17 !important;
-    }
-    #app-header {
-      flex: 0 0 auto !important;
-      width: 100% !important;
-      background-color: #080C14 !important;
-      border-bottom: 1px solid #1e293b !important;
-      z-index: 20;
-      -webkit-user-select: none;
-      user-select: none;
-    }
-    #app-scroll-viewport {
-      flex: 1 1 0% !important;
-      min-height: 0 !important;
-      overflow-y: auto !important;
-      overflow-x: hidden !important;
-      background-color: #0b0f17 !important;
-    }
-    #app-footer {
-      flex: 0 0 26px !important;
-      height: 26px !important;
-      width: 100% !important;
-      background-color: #080C14 !important;
-      border-top: 1px solid #1e293b !important;
-      z-index: 20;
-      display: flex !important;
-      align-items: center !important;
-      justify-content: space-between !important;
-      padding: 0 14px !important;
-      gap: 8px !important;
-      font-size: 11px !important;
-      line-height: 1 !important;
-      white-space: nowrap !important;
-      overflow: hidden !important;
-      -webkit-user-select: none;
-      user-select: none;
-    }
-    .mx-auto { margin-left: auto !important; margin-right: auto !important; }
-    .max-w-\[1720px\] { max-width: 1720px !important; }
-    .max-w-\[2400px\] { max-width: 2400px !important; }
-    .footer-status-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 9999px;
-      background-color: #10b981;
-      box-shadow: 0 0 6px rgba(16, 185, 129, 0.75);
-      flex-shrink: 0;
-    }
-    .sparkline-strip {
-      margin-top: 8px;
-      padding: 5px 9px 4px 9px;
-      border-radius: 0.65rem;
-      background-color: rgba(2, 6, 23, 0.5);
-      border: 1px solid rgba(30, 41, 59, 0.6);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .sparkline-label {
-      font-size: 9.5px;
-      color: #64748b;
-      font-family: 'Inter', sans-serif;
-      white-space: nowrap;
-      flex-shrink: 0;
-      min-width: 56px;
-    }
-    .sparkline-svg {
-      width: 100% !important;
-      height: 22px !important;
-      max-width: none !important;
-      max-height: 22px !important;
-      transform: none !important;
-      display: block;
-      overflow: visible;
-    }
-    #footer-app-version {
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: 4px;
-      padding: 1px 5px;
-      cursor: pointer;
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-    #footer-app-version:hover {
-      background-color: rgba(30, 41, 59, 0.8);
-      border-color: rgba(51, 65, 85, 0.9);
-    }
-  </style>
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body class="app-shell-body selection:bg-cyan-500 selection:text-white">
 
@@ -656,6 +68,10 @@
           <span>⚙️</span>
           <span id="customize-app-label">Özelleştir</span>
         </button>
+
+        <!-- Aktif CSV Kayıt & Overlay Kilit Çözme Pill'leri -->
+        <button type="button" onclick="toggleCorePulseCsvLogging()" id="btn-csv-rec-indicator" class="hidden px-2.5 py-1.5 rounded-xl font-bold font-mono bg-rose-950/60 border border-rose-500/60 text-rose-300 text-xs items-center gap-1 cursor-pointer transition-all" title="CSV Kaydını Durdur">🔴 REC (0)</button>
+        <button type="button" onclick="unlockClickThroughOverlays()" id="btn-unlock-overlay" class="hidden px-2.5 py-1.5 rounded-xl font-bold bg-amber-950/60 border border-amber-500/60 text-amber-300 hover:text-white text-xs items-center gap-1 cursor-pointer transition-all" title="Tıklama Geçirgen Overlay Kilidini Aç">🔓 HUD Kilidi</button>
 
         <!-- Dil Geçişi (TR / EN) -->
         <button onclick="toggleUiLanguage()" id="btn-lang-toggle" class="px-2.5 py-1.5 rounded-xl font-semibold bg-slate-900 border border-slate-700 hover:border-cyan-500 text-slate-300 hover:text-white transition-all flex items-center gap-1 text-xs shadow-sm cursor-pointer" title="Dil Değiştir / Switch Language">
@@ -1222,7 +638,8 @@
               </div>
             </div>
 
-            <!-- Eklenen Özel Metrikler Konteyneri -->
+            <!-- Dinamik Extra Fanlar (5+) & Eklenen Özel Metrikler Konteyneri -->
+            <div id="extra-fans-cooler" class="space-y-2"></div>
             <div id="custom-slots-cooler" class="space-y-2"></div>
           </div>
 
@@ -1895,7 +1312,7 @@
       <span id="footer-auto-ram-badge" class="hidden font-mono" style="color:#22d3ee;font-size:10px;flex-shrink:0;">Oto RAM &lt;%5</span>
     </div>
     <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
-      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.3.4</button>
+      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.4.0</button>
       <span style="color:#334155;">•</span>
       <span>Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
     </div>
@@ -1930,6 +1347,7 @@
         <button onclick="selectSensorCategory('network')" id="tab-cat-network" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer transition-all">🌐 Ağ</button>
         <button onclick="selectSensorCategory('motherboard')" id="tab-cat-motherboard" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white cursor-pointer transition-all">🌡️ Anakart</button>
         <button onclick="selectSensorCategory('cards_toggle')" id="tab-cat-cards_toggle" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-cyan-300 hover:text-white cursor-pointer transition-all">🗂️ Kartları Aç/Kapa</button>
+        <button onclick="selectSensorCategory('settings')" id="tab-cat-settings" class="cat-tab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-emerald-300 hover:text-white cursor-pointer transition-all">🔧 Ayarlar &amp; Yedek</button>
       </div>
 
       <div id="sensor-catalog-container" class="space-y-2 max-h-[50vh] overflow-y-auto pr-1 text-xs">
@@ -2091,7 +1509,7 @@
           <div class="flex items-center justify-between">
             <span class="text-slate-300">Kritik Eşik Sınırı:</span>
             <div class="flex items-center gap-1">
-              <input type="number" value="85" class="w-16 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center text-white font-mono">
+              <input type="number" id="modal-alarm-threshold" value="85" class="w-16 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center text-white font-mono">
               <span class="text-slate-400">°C / %</span>
             </div>
           </div>
@@ -2106,6 +1524,48 @@
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
         <button onclick="closeCardConfigModal()" class="px-4 py-2 rounded-xl text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">İptal</button>
         <button onclick="saveCardConfigModal()" class="px-5 py-2 rounded-xl text-xs bg-cyan-600 hover:bg-cyan-500 text-white font-semibold cursor-pointer">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. MODAL: GENİŞLETİLEBİLİR CANLI GRAFİK ANALİZİ ==================== -->
+  <div id="chart-detail-modal" onclick="if(event.target === this) closeChartDetailModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+    <div class="bg-[#0d131f] border border-cyan-500/60 rounded-3xl w-full max-w-3xl shadow-2xl p-6 space-y-4" style="background-color: #0d131f !important;">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">📈</span>
+          <div>
+            <h3 id="chart-modal-title" class="text-base font-bold text-white leading-none">Canlı Performans Grafiği</h3>
+            <span id="chart-sample-count" class="text-xs text-slate-400 font-mono">Son 300 ölçüm</span>
+          </div>
+        </div>
+        <button onclick="closeChartDetailModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+
+      <div id="chart-modal-tabs" class="flex items-center gap-2 flex-wrap"></div>
+
+      <div class="relative rounded-2xl bg-slate-950/80 border border-slate-800 p-3">
+        <span id="chart-hover-tooltip" class="hidden absolute top-2 right-3 px-2 py-0.5 rounded bg-slate-900 border border-cyan-500/50 text-cyan-300 font-mono text-[11px] font-bold"></span>
+        <svg id="chart-modal-svg" viewBox="0 0 720 220" class="w-full h-56 block" preserveAspectRatio="none"></svg>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2 text-center font-mono text-xs">
+        <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+          <span class="text-[10px] text-slate-400 font-sans block">Anlık / Current</span>
+          <span id="chart-stat-current" class="text-sm font-bold text-cyan-400">—</span>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+          <span class="text-[10px] text-slate-400 font-sans block">Min</span>
+          <span id="chart-stat-min" class="text-sm font-bold text-emerald-400">—</span>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+          <span class="text-[10px] text-slate-400 font-sans block">Ort / Avg</span>
+          <span id="chart-stat-avg" class="text-sm font-bold text-slate-200">—</span>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+          <span class="text-[10px] text-slate-400 font-sans block">Max / Peak</span>
+          <span id="chart-stat-max" class="text-sm font-bold text-amber-400">—</span>
+        </div>
       </div>
     </div>
   </div>
@@ -3213,7 +2673,7 @@
             <div class="flex items-center gap-2.5">
               <span class="text-2xl">${dash.icon || '🎛️'}</span>
               <div>
-                <h3 class="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">${dash.title}</h3>
+                <h3 class="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">${escapeHtml(dash.title)}</h3>
                 <span class="text-[11px] text-cyan-400 font-mono">${dash.metrics.length} Metrik • ${modeLabel}</span>
               </div>
             </div>
@@ -3232,6 +2692,7 @@
           previewHtml = `<div class="grid ${cols} gap-2.5 py-3 my-auto items-center justify-center">`;
           dash.metrics.forEach(mId => {
             const s = findSensorById(mId);
+            if (!s) return;
             const effPct = computeEffectivePct(mId, s.value, s.percent);
             const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
             const ringPct = effPct !== null ? effPct : 0;
@@ -3247,7 +2708,7 @@
                     <span class="hud-val text-xs font-bold font-mono leading-none" style="color: ${grade.hex};">${centerHtml}</span>
                   </div>
                 </div>
-                <span class="text-[11px] text-slate-300 font-semibold truncate w-full mt-1">${s.name}</span>
+                <span class="text-[11px] text-slate-300 font-semibold truncate w-full mt-1">${escapeHtml(s.name)}</span>
               </div>
             `;
           });
@@ -3256,12 +2717,13 @@
           previewHtml = `<div class="grid grid-cols-2 gap-2 py-2 my-auto font-mono text-xs">`;
           dash.metrics.forEach(mId => {
             const s = findSensorById(mId);
+            if (!s) return;
             const effPct = computeEffectivePct(mId, s.value, s.percent);
             const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
             const dispVal = (s.unit === 'RPM' && effPct !== null) ? `${s.value} RPM (%${Math.round(effPct)})` : `${s.value} ${s.unit}`.trim();
             previewHtml += `
               <div class="custom-hud-metric p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-center justify-between" data-sensor-id="${mId}" data-dash-id="${dash.id}">
-                <span class="text-xs text-slate-300 font-sans truncate mr-2">${s.name}</span>
+                <span class="text-xs text-slate-300 font-sans truncate mr-2">${escapeHtml(s.name)}</span>
                 <span class="hud-val font-bold whitespace-nowrap" style="color: ${grade.hex};">${dispVal}</span>
               </div>
             `;
@@ -3271,6 +2733,7 @@
           previewHtml = `<div class="space-y-2 py-2 my-auto font-mono text-xs">`;
           dash.metrics.forEach(mId => {
             const s = findSensorById(mId);
+            if (!s) return;
             const effPct = computeEffectivePct(mId, s.value, s.percent);
             const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
             const barPct = effPct !== null ? effPct : 0;
@@ -3278,7 +2741,7 @@
             previewHtml += `
               <div class="custom-hud-metric p-2 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-1" data-sensor-id="${mId}" data-dash-id="${dash.id}">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs text-slate-300 font-sans">${s.name}</span>
+                  <span class="text-xs text-slate-300 font-sans">${escapeHtml(s.name)}</span>
                   <span class="hud-val font-bold" style="color: ${grade.hex};">${dispVal}</span>
                 </div>
                 <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
@@ -3370,6 +2833,7 @@
         metricsRender = `<div class="hud-grid" style="display: grid; grid-template-columns: repeat(${colsCount}, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: clamp(8px, 2vmin, 20px); width: 100%; height: 100%; box-sizing: border-box;">`;
         dash.metrics.forEach(mId => {
           const s = findSensorById(mId);
+          if (!s) return;
           const effPct = computeEffectivePct(mId, s.value, s.percent);
           const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
           const ringPct = effPct !== null ? effPct : 0;
@@ -3385,7 +2849,7 @@
                   ${centerHtml}
                 </div>
               </div>
-              <div style="font-size: clamp(11px, 2.8vmin, 24px); font-weight: 600; color: #cbd5e1; margin-top: clamp(4px, 1.4vmin, 14px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 95%;">${s.name}</div>
+              <div style="font-size: clamp(11px, 2.8vmin, 24px); font-weight: 600; color: #cbd5e1; margin-top: clamp(4px, 1.4vmin, 14px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 95%;">${escapeHtml(s.name)}</div>
             </div>
           `;
         });
@@ -3394,12 +2858,13 @@
         metricsRender = `<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: clamp(8px, 1.8vmin, 18px); width: 100%; height: 100%;">`;
         dash.metrics.forEach(mId => {
           const s = findSensorById(mId);
+          if (!s) return;
           const effPct = computeEffectivePct(mId, s.value, s.percent);
           const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
           const dispVal = (s.unit === 'RPM' && effPct !== null) ? `${s.value} RPM (%${Math.round(effPct)})` : `${s.value} ${s.unit}`.trim();
           metricsRender += `
             <div class="custom-hud-metric" data-sensor-id="${mId}" data-dash-id="${dash.id}" style="background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(51, 65, 85, 0.75); border-radius: clamp(10px, 2vmin, 20px); padding: clamp(10px, 2.2vmin, 24px); display: flex; justify-content: space-between; align-items: center;">
-              <span style="color: #cbd5e1; font-size: clamp(12px, 3vmin, 24px); font-weight: 600;">${s.name}</span>
+              <span style="color: #cbd5e1; font-size: clamp(12px, 3vmin, 24px); font-weight: 600;">${escapeHtml(s.name)}</span>
               <span class="hud-val" style="color: ${grade.hex}; font-family: 'JetBrains Mono', Consolas, monospace; font-size: clamp(13px, 3.6vmin, 30px); font-weight: 800;">${dispVal}</span>
             </div>
           `;
@@ -3409,6 +2874,7 @@
         metricsRender = `<div style="display: flex; flex-direction: column; gap: clamp(8px, 1.8vmin, 18px); width: 100%; height: 100%; justify-content: space-evenly;">`;
         dash.metrics.forEach(mId => {
           const s = findSensorById(mId);
+          if (!s) return;
           const effPct = computeEffectivePct(mId, s.value, s.percent);
           const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
           const barPct = effPct !== null ? effPct : 0;
@@ -3416,7 +2882,7 @@
           metricsRender += `
             <div class="custom-hud-metric" data-sensor-id="${mId}" data-dash-id="${dash.id}" style="background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(51, 65, 85, 0.75); border-radius: clamp(10px, 2vmin, 20px); padding: clamp(8px, 2vmin, 20px); box-sizing: border-box; flex: 1; display: flex; flex-direction: column; justify-content: center;">
               <div style="display: flex; justify-content: space-between; align-items: center; font-size: clamp(12px, 3vmin, 24px); margin-bottom: clamp(5px, 1.2vmin, 12px);">
-                <span style="color: #cbd5e1; font-weight: 600;">${s.name}</span>
+                <span style="color: #cbd5e1; font-weight: 600;">${escapeHtml(s.name)}</span>
                 <span class="hud-val" style="color: ${grade.hex}; font-family: 'JetBrains Mono', Consolas, monospace; font-weight: 800;">${dispVal}</span>
               </div>
               <div style="width: 100%; height: clamp(6px, 1.5vmin, 14px); background: rgba(30, 41, 59, 0.9); border-radius: 999px; overflow: hidden;">
@@ -3433,7 +2899,7 @@
         <html lang="tr">
         <head>
           <meta charset="UTF-8">
-          <title>${dash.title} - CorePulse Canlı HUD</title>
+          <title>${escapeHtml(dash.title)} - CorePulse Canlı HUD</title>
           <style>
             * { box-sizing: border-box; margin: 0; padding: 0; }
             html, body {
@@ -3476,7 +2942,10 @@
       
       const widgetId = 'floating_hud_' + dash.id;
       const existing = document.getElementById(widgetId);
-      if (existing) { existing.remove(); }
+      if (existing) {
+        if (typeof existing._dragCleanup === 'function') existing._dragCleanup();
+        existing.remove();
+      }
 
       const dialDisplayMode = dash.dialDisplay || 'both';
       let metricsRender = '';
@@ -3485,6 +2954,7 @@
         metricsRender = `<div style="display: grid; ${gridCols} gap: 8px; width: 100%; align-content: center; justify-items: stretch;">`;
         dash.metrics.forEach(mId => {
           const s = findSensorById(mId);
+          if (!s) return;
           const effPct = computeEffectivePct(mId, s.value, s.percent);
           const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
           const ringPct = effPct !== null ? effPct : 0;
@@ -3500,7 +2970,7 @@
                   ${centerHtml}
                 </div>
               </div>
-              <div style="font-size: 11px; font-weight: 600; color: #cbd5e1; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;">${s.name}</div>
+              <div style="font-size: 11px; font-weight: 600; color: #cbd5e1; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;">${escapeHtml(s.name)}</div>
             </div>
           `;
         });
@@ -3509,12 +2979,13 @@
         metricsRender = `<div style="display: flex; flex-direction: column; gap: 6px; width: 100%;">`;
         dash.metrics.forEach(mId => {
           const s = findSensorById(mId);
+          if (!s) return;
           const effPct = computeEffectivePct(mId, s.value, s.percent);
           const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
           const dispVal = (s.unit === 'RPM' && effPct !== null) ? `${s.value} RPM (%${Math.round(effPct)})` : `${s.value} ${s.unit}`.trim();
           metricsRender += `
             <div class="custom-hud-metric" data-sensor-id="${mId}" data-dash-id="${dash.id}" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(51, 65, 85, 0.7); border-radius: 10px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 11px;">
-              <span style="color: #cbd5e1; font-weight: 500;">${s.name}</span>
+              <span style="color: #cbd5e1; font-weight: 500;">${escapeHtml(s.name)}</span>
               <span class="hud-val" style="color: ${grade.hex}; font-family: monospace; font-weight: bold;">${dispVal}</span>
             </div>
           `;
@@ -3524,6 +2995,7 @@
         metricsRender = `<div style="display: flex; flex-direction: column; gap: 6px; width: 100%;">`;
         dash.metrics.forEach(mId => {
           const s = findSensorById(mId);
+          if (!s) return;
           const effPct = computeEffectivePct(mId, s.value, s.percent);
           const grade = getMetricColorGrade(mId, s.value, s.unit, effPct, dash.thresholds);
           const barPct = effPct !== null ? effPct : 0;
@@ -3531,7 +3003,7 @@
           metricsRender += `
             <div class="custom-hud-metric" data-sensor-id="${mId}" data-dash-id="${dash.id}" style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(51, 65, 85, 0.7); border-radius: 12px; padding: 6px 10px; box-sizing: border-box;">
               <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 4px;">
-                <span style="color: #cbd5e1; font-weight: 500;">${s.name}</span>
+                <span style="color: #cbd5e1; font-weight: 500;">${escapeHtml(s.name)}</span>
                 <span class="hud-val" style="color: ${grade.hex}; font-family: monospace; font-weight: bold;">${dispVal}</span>
               </div>
               <div style="width: 100%; height: 5px; background: rgba(30, 41, 59, 0.9); border-radius: 999px; overflow: hidden;">
@@ -3556,16 +3028,16 @@
       
       widget.innerHTML = `
         <div class="flex items-center justify-between pb-2 border-b border-slate-800/80 text-xs">
-          <span class="font-bold text-cyan-300 font-mono flex items-center gap-1.5 text-xs">${dash.icon || '🎯'} ${dash.title} <span class="text-[10px] text-slate-500">(Canlı HUD)</span></span>
-          <button onclick="document.getElementById('${widgetId}').remove()" class="text-slate-400 hover:text-rose-400 font-bold px-2 py-0.5 rounded-lg hover:bg-slate-800 text-xs transition-colors cursor-pointer" title="Kapat">✕</button>
+          <span class="font-bold text-cyan-300 font-mono flex items-center gap-1.5 text-xs">${dash.icon || '🎯'} ${escapeHtml(dash.title)} <span class="text-[10px] text-slate-500">(Canlı HUD)</span></span>
+          <button type="button" class="hud-close-btn text-slate-400 hover:text-rose-400 font-bold px-2 py-0.5 rounded-lg hover:bg-slate-800 text-xs transition-colors cursor-pointer" title="Kapat">✕</button>
         </div>
         ${metricsRender}
       `;
 
       let isDragging = false;
       let startX, startY, initialLeft, initialTop;
-      widget.addEventListener('mousedown', (e) => {
-        if (e.target.tagName === 'BUTTON') return;
+      const onMouseDown = (e) => {
+        if (e.target.closest('button')) return;
         isDragging = true;
         startX = e.clientX;
         startY = e.clientY;
@@ -3576,17 +3048,32 @@
         widget.style.bottom = 'auto';
         widget.style.left = initialLeft + 'px';
         widget.style.top = initialTop + 'px';
-      });
-
-      window.addEventListener('mousemove', (e) => {
+      };
+      const onMouseMove = (e) => {
         if (!isDragging) return;
         const dx = e.clientX - startX;
         const dy = e.clientY - startY;
         widget.style.left = Math.max(10, initialLeft + dx) + 'px';
         widget.style.top = Math.max(10, initialTop + dy) + 'px';
-      });
+      };
+      const onMouseUp = () => { isDragging = false; };
 
-      window.addEventListener('mouseup', () => { isDragging = false; });
+      widget._dragCleanup = () => {
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+      };
+
+      const closeBtn = widget.querySelector('.hud-close-btn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          widget._dragCleanup();
+          widget.remove();
+        });
+      }
+
+      widget.addEventListener('mousedown', onMouseDown);
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
 
       layer.appendChild(widget);
     }
@@ -3939,6 +3426,13 @@
 
       if (catKey === 'cards_toggle') {
         renderCardsVisibilityManager(container, badge);
+        return;
+      }
+
+      if (catKey === 'settings') {
+        if (typeof window.renderSettingsBackupTab === 'function') {
+          window.renderSettingsBackupTab(container, badge);
+        }
         return;
       }
 
@@ -4929,7 +4423,7 @@
 
     window.currentLang = localStorage.getItem('corepulse_lang') === 'en' ? 'en' : 'tr';
     const SPARK_HISTORY = {};
-    const SPARK_MAX_POINTS = 60;
+    const SPARK_MAX_POINTS = 300;
 
     function recordSparkValue(key, rawVal) {
       const n = parseMetricNumber(rawVal);
@@ -4977,7 +4471,7 @@
     }
 
     function updateSparklinesFromTelemetry(getVal) {
-      ['cpu_usage', 'gpu_usage', 'igpu_usage', 'ram_usage', 'eth_down', 'wifi_down'].forEach(k => {
+      ['cpu_usage', 'cpu_temp', 'cpu_power', 'gpu_usage', 'gpu_temp', 'gpu_power', 'igpu_usage', 'ram_usage', 'ram_used', 'eth_down', 'eth_up', 'wifi_down', 'wifi_up'].forEach(k => {
         const v = getVal(k);
         if (v !== null && v !== '—') recordSparkValue(k, v);
       });
@@ -5029,6 +4523,7 @@
         tabNetwork: '🌐 Ağ',
         tabMb: '🌡️ Anakart',
         tabCards: '🗂️ Kartları Aç/Kapa',
+        tabSettings: '🔧 Ayarlar & Yedek',
         modalCatalogTitle: 'Sistem Sensör Havuzu & Donanım Kataloğu',
         modalCatalogSub: 'LibreHardwareMonitor & Çip Sürücüsü Sensörleri',
         okBtn: 'Tamam',
@@ -5072,6 +4567,7 @@
         tabNetwork: '🌐 Network',
         tabMb: '🌡️ Motherboard',
         tabCards: '🗂️ Show/Hide Cards',
+        tabSettings: '🔧 Settings & Backup',
         modalCatalogTitle: 'System Sensor Pool & Hardware Catalog',
         modalCatalogSub: 'LibreHardwareMonitor & Native Driver Telemetry',
         okBtn: 'Done',
@@ -5188,7 +4684,8 @@
         'tab-cat-cooling': t.tabCooling,
         'tab-cat-network': t.tabNetwork,
         'tab-cat-motherboard': t.tabMb,
-        'tab-cat-cards_toggle': t.tabCards
+        'tab-cat-cards_toggle': t.tabCards,
+        'tab-cat-settings': t.tabSettings
       };
       for (const [id, text] of Object.entries(tabMap)) {
         const el = document.getElementById(id);
@@ -5419,5 +4916,6 @@
       }
     });
   </script>
+  <script src="js/features.js"></script>
 </body>
 </html>

@@ -54,11 +54,13 @@ public static class WindowsStartupService
         }
     }
 
-    public static (bool Success, string Message) SetEnabled(bool enabled, string? exePath = null)
+    public static (bool Success, string Message) SetEnabled(bool enabled, string? exePath = null, bool isEnglish = false)
     {
         if (!MemoryOptimizer.IsAdministrator())
         {
-            return (false, "Başlangıç ayarını değiştirmek için Yönetici yetkisi gereklidir.");
+            return (false, isEnglish
+                ? "Administrator privileges are required to change startup settings."
+                : "Başlangıç ayarını değiştirmek için Yönetici yetkisi gereklidir.");
         }
 
         object? serviceObj = null;
@@ -72,13 +74,17 @@ public static class WindowsStartupService
             var schedulerType = Type.GetTypeFromProgID("Schedule.Service");
             if (schedulerType == null)
             {
-                return (false, "Windows Görev Zamanlayıcı servisi bulunamadı.");
+                return (false, isEnglish
+                    ? "Windows Task Scheduler service was not found."
+                    : "Windows Görev Zamanlayıcı servisi bulunamadı.");
             }
 
             serviceObj = Activator.CreateInstance(schedulerType);
             if (serviceObj == null)
             {
-                return (false, "Windows Görev Zamanlayıcı başlatılamadı.");
+                return (false, isEnglish
+                    ? "Failed to initialize Windows Task Scheduler."
+                    : "Windows Görev Zamanlayıcı başlatılamadı.");
             }
 
             dynamic service = serviceObj;
@@ -100,7 +106,9 @@ public static class WindowsStartupService
                 {
                     // ERROR_FILE_NOT_FOUND
                 }
-                return (true, "Windows ile otomatik başlatma kapatıldı");
+                return (true, isEnglish
+                    ? "Start with Windows disabled"
+                    : "Windows ile otomatik başlatma kapatıldı");
             }
 
             string targetExe = string.IsNullOrWhiteSpace(exePath)
@@ -109,7 +117,9 @@ public static class WindowsStartupService
 
             if (string.IsNullOrWhiteSpace(targetExe) || !File.Exists(targetExe))
             {
-                return (false, "Uygulama yürütülebilir dosyası bulunamadı.");
+                return (false, isEnglish
+                    ? "Application executable was not found."
+                    : "Uygulama yürütülebilir dosyası bulunamadı.");
             }
 
             string currentUser = WindowsIdentity.GetCurrent().Name;
@@ -152,11 +162,15 @@ public static class WindowsStartupService
                 TASK_LOGON_INTERACTIVE_TOKEN,
                 null);
 
-            return (true, "Windows ile otomatik başlatma açıldı ✓");
+            return (true, isEnglish
+                ? "Start with Windows enabled ✓"
+                : "Windows ile otomatik başlatma açıldı ✓");
         }
         catch (Exception ex)
         {
-            return (false, $"Başlangıç görevi ayarlanamadı: {ex.Message}");
+            return (false, isEnglish
+                ? $"Failed to configure startup task: {ex.Message}"
+                : $"Başlangıç görevi ayarlanamadı: {ex.Message}");
         }
         finally
         {

@@ -1,18 +1,28 @@
-# ⚡ CorePulse v1.3.4 - Dark Updater Dialog, Instant MSI Exit & Live CPU Telemetry / Koyu Güncelleme Butonları & Canlı CPU Metrikleri
+# ⚡ CorePulse v1.4.0 - Overlay HUD, CSV Logger, Peak Tracker, Live Charts & Bug Fixes / Overlay HUD, CSV Kayıt, Tepe Takibi & Kapsamlı İyileştirmeler
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.3.4 Sürüm Notları:**  
-Güncelleme penceresi butonlarının indirme sırasında beyaza dönmesi düzeltildi, MSI güncelleme başlatılırken anında proses çıkışı (`Environment.Exit(0)`) eklendi ve Windows'ta anlık doluluk oranı okunamayan statik *L3 / 3D V-Cache* slotu kaldırılarak yerine canlı **Güç Tüketimi (`cpu_power`)** ve **CPU VCore (`volt_vcore`)** metrikleri yerleştirildi.
+**CorePulse v1.4.0 Sürüm Notları:**  
+Büyük özellik ve kararlılık güncellemesi: **Her Zaman Üstte / Saydam / Tıklama Geçirgen Overlay HUD**, **CSV Telemetri Kaydı**, **300 Örnekli Genişletilebilir Canlı Grafik Modalı**, **Oturum Tepe (Min/Max) Takibi**, **Gerçek Kart Sıcaklık/Ses Alarmları**, **Dinamik Fan (5+) & Disk (3–6) Keşfi**, **Örnekleme Hızı Ayarı**, **JSON Profil Dışa/İçe Aktar**, modüler `css/app.css` + `js/features.js` mimarisi ve tespit edilen indirme/HUD/ping/lokalizasyon hatalarının tamamı düzeltildi.
 
 #### ✨ Yeni Özellikler & Düzeltmeler:
-* **Koyu Tema Diyalog Butonları & Anında MSI Güncelleme Çıkışı:**
-  * Güncelleme Merkezi ve Standby Eşik pencerelerindeki tüm butonlara özel koyu tema şablonu eklendi (`IsEnabled = false` durumunda dahi beyaz Aero2 temasına dönmez).
-  * Uygulama içi MSI güncellemesi başlatılırken servisler kapatıldıktan sonra `Environment.Exit(0)` ile dosya kilitleri anında serbest bırakılır.
-* **Canlı CPU Kartı Metrikleri:**
-  * Windows üzerinden canlı doluluk yüzdesi okunamayan statik *L3 / 3D V-Cache* alanı tamamen kaldırıldı; CPU kartı barında **Güç Tüketimi (W)**, alt kutuda ise canlı **CPU VCore (V)** gösterilir.
+* **Overlay HUD Kontrolleri (Pin, Saydamlık & Tıklama Geçirgenlik):**
+  * Pop-out HUD pencere başlığına **📌 Her Zaman Üstte**, **◐ Saydamlık (%100–%55)** ve **👻 Tıklama Geçirgen Overlay** butonları eklendi (DWM katmanlı mod — WebView2 ile tam uyumlu).
+  * Kilitli overlay pencereleri üst çubuktan, Özelleştir → Ayarlar sekmesinden veya sistem tepsisinden tek tıkla geri açılabilir.
+* **Canlı Performans Grafikleri & Tepe Değer (Peak) Takibi:**
+  * Sparkline geçmişi `300` örneğe (~5 dakika) çıkarıldı; kartların altındaki trend şeritlerinde oturum içi **Max/Peak** değerleri görünür.
+  * Herhangi bir trend şeridine tıklayarak detaylı grafik modalını (Min/Ort/Max/Anlık, metrik sekmeleri, hover değer okuyucu) açabilirsiniz.
+* **CSV Telemetri Kaydı, Örnekleme Hızı & JSON Profil Yedekleme:**
+  * Özelleştir → **🔧 Ayarlar & Yedek** sekmesinden ve sistem tepsisinden **`500 ms / 1 sn / 2 sn / 5 sn`** örnekleme hızını seçebilir, zaman damgalı `.csv` telemetri kaydı başlatıp durdurabilir ve tüm düzen/limit/uyarı ayarlarınızı `.json` olarak yedekleyip geri yükleyebilirsiniz.
+* **Dinamik Fan (5+) & Disk (3–6) Keşfi + Aktif Kart Alarmları:**
+  * Sistemdeki 4'ten fazla fan otomatik olarak Soğutma kartında listelenir; 3–6 arasındaki ek sabit diskler otomatik depolama kartları olarak eklenir.
+  * Kart ayarlarındaki kritik eşik ve sesli alarm artık aktiftir (15 sn bekleme süreli Web Audio uyarı tonu + görsel çerçeve uyarısı).
+* **Kritik Hata Düzeltmeleri:**
+  * `UpdateService` ve `PawnIoDriverService` içinde indirme akışları 15 sn'lik API `HttpClient`'ından ayrılarak uzun indirme timeout'una (5–10 dk) alındı.
+  * LHM `2500 ms` timeout'u için 2 tick'lik son geçerli snapshot koruması eklendi; ağ bağlantısı koptuğunda veya ping başarısız olduğunda eski ping sıfırlanır (`—`).
+  * HUD pencerelerinde silinen sensörler için null kontrolü, HTML escape (`escapeHtml`) koruması ve kapatınca `window` event temizliği eklendi; Standby Eşik penceresi ve sistem tepsisi mesajları İngilizce mod için yerelleştirildi.
 * **Dahili GitHub Güncelleyici & Renkli Sürüm Göstergesi:**
   * Uygulama açılışında GitHub Releases üzerinden tek seferlik sürüm kontrolü yapılır: alt çubuktaki sürüm numarası güncelse **yeşil**, yeni sürüm çıkmışsa **kırmızı** görünür.
   * Sürüm numarasına tıklanarak güncelleme penceresi açılır; **MSI kurulumda** doğrudan güncel `.msi` indirilip kurulum sihirbazı başlatılır, **Portable sürümde** ise kullanıcıya kayıt konumu sorulup güncel Portable ZIP indirilir.
@@ -37,15 +47,24 @@ Güncelleme penceresi butonlarının indirme sırasında beyaza dönmesi düzelt
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.3.4 Release Notes:**  
-Fixes disabled buttons turning bright white during in-app update downloads, enforces immediate process termination (`Environment.Exit(0)`) right after launching `msiexec /passive /norestart`, and replaces the static *L3 / 3D V-Cache* placeholder with live **Power Draw (`cpu_power`)** and **CPU VCore (`volt_vcore`)** telemetry.
+**CorePulse v1.4.0 Release Notes:**  
+Major feature & stability release adding **Pin / Opacity / Click-Through Overlay HUDs**, **CSV Telemetry Logger**, **300-Sample Expandable Live Chart Modal**, **Session Peak (Min/Max) Tracker**, **Live Card Threshold & Audio Alerts**, **Dynamic Fan (5+) & Storage (3–6) Discovery**, **Configurable Polling Rate**, **JSON Profile Export/Import**, modular `css/app.css` + `js/features.js` extraction, and fixes for every audited bug.
 
 #### ✨ New Features & Fixes:
-* **Dark Dialog Buttons & Immediate MSI Upgrade Handoff:**
-  * Added a custom dark `ControlTemplate` for all Update Center and Auto-Standby dialog buttons so disabled states remain dark slate instead of reverting to default white Aero2 chrome.
-  * Calls `Environment.Exit(0)` immediately after closing handles during MSI upgrades so `msiexec` encounters zero open file locks.
-* **Live-Only CPU Card Telemetry:**
-  * Removed the static *L3 / 3D V-Cache* capacity metric (live 3D V-Cache occupancy is not exposed on Windows); replaced the CPU progress slot with live **Power Draw (W)** and the secondary tile with live **CPU VCore (V)**.
+* **Overlay HUD Controls (Pin, Opacity & Click-Through):**
+  * Added **📌 Always on Top**, **◐ Opacity (100%–55%)**, and **👻 Click-Through Overlay** controls directly on pop-out HUD title bars using DWM-layered composition (compatible with WebView2 HWND rendering).
+  * Click-through HUDs can be unlocked anytime from the top header pill, Settings tab, or system tray menu.
+* **Expandable Live Charts & Session Peak Tracker:**
+  * Increased rolling trend history to `300` samples (~5 minutes) and added live session **Max/Peak** readouts inside card sparkline strips.
+  * Click any sparkline strip to open the interactive chart modal (Min/Avg/Max/Current stats, multi-metric tabs, and hover sample tooltip).
+* **CSV Telemetry Logger, Polling Rate & Profile Backup:**
+  * Configure sensor refresh intervals (**`500 ms / 1 s / 2 s / 5 s`**) from Customize → **🔧 Settings & Backup** or the system tray menu, record timestamped telemetry to `.csv`, and export/import layouts, limits, alerts, and custom HUDs as `.json`.
+* **Dynamic Fans (5+), Extra Drives (3–6) & Working Card Alerts:**
+  * Automatically lists more than 4 detected fans inside Cooling and dynamically adds storage cards for 3rd–6th fixed physical drives.
+  * Wired per-card critical threshold & Web Audio alerts with a 15-second cooldown and visual card border pulse.
+* **Bug & Localization Fixes:**
+  * Split streaming download `HttpClient` timeouts (5–10 min) from the 15s GitHub API client in `UpdateService` and `PawnIoDriverService`.
+  * Added a 2-tick grace snapshot cache for LHM `2500 ms` timeouts, reset stale ping (`-1`) on disconnect/failure, guarded `msiexec` startup checks, fixed null sensor lookups & event listener leaks in HUDs, added HTML escaping, and completed English localization across native dialogs and core services.
 * **Built-in GitHub Updater & Color-Coded Version Badge:**
   * Checks GitHub Releases once on startup: footer version displays in **green** when up to date and **red** when a newer release exists.
   * Clicking the version opens the Update Center dialog to re-check manually or download updates directly (launches the `.msi` installer when installed via MSI, or prompts for save location for Portable ZIP).
@@ -68,5 +87,5 @@ Fixes disabled buttons turning bright white during in-app update downloads, enfo
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.3.4_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.3.4_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.4.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.4.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

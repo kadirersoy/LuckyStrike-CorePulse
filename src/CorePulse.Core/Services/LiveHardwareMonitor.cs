@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using CorePulse.Core.Models;
 using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
@@ -179,7 +180,8 @@ public class LiveHardwareMonitor : IDisposable
     // ==================== STATE VARIABLES ====================
     private const int LhmQueryTimeoutMs = 2500;
     private const int PingTimeoutMs = 1000;
-    private const int MaxHistoryPoints = 60;
+    private const int MaxHistoryPoints = 300;
+    private const int MaxTimeoutGraceTicks = 2;
 
     private readonly Computer _computer;
     private readonly System.Timers.Timer _timer;
@@ -187,6 +189,8 @@ public class LiveHardwareMonitor : IDisposable
     private readonly object _historyLock = new();
     private readonly Dictionary<string, Queue<float>> _history = new();
 
+    private LhmSnapshot? _lastGoodLhmSnapshot;
+    private int _consecutiveLhmTimeouts;
     private int _isCollecting;
     private int _isLhmInFlight;
     private int _isPingInFlight;
@@ -315,6 +319,15 @@ public class LiveHardwareMonitor : IDisposable
         _timer.Elapsed += (_, _) => CollectAndBroadcast();
     }
 
+    public int PollingIntervalMs { get; private set; } = 1000;
+
+    public void SetPollingInterval(int intervalMs)
+    {
+        int clamped = Math.Clamp(intervalMs, 500, 5000);
+        PollingIntervalMs = clamped;
+        _timer.Interval = clamped;
+    }
+
     public void Start()
     {
         if (!_disposed && !_timer.Enabled)
@@ -421,8 +434,8 @@ public class LiveHardwareMonitor : IDisposable
         if (_disposed) return null;
         if (Interlocked.CompareExchange(ref _isLhmInFlight, 1, 0) != 0)
         {
-            LogAction?.Invoke("LHM previous hardware poll is still running; skipping tick.");
-            return null;
+            LogAction?.Invoke("LHM previous hardware poll is still running; using grace snapshot.");
+            return _consecutiveLhmTimeouts < MaxTimeoutGraceTicks ? _lastGoodLhmSnapshot : null;
         }
 
         var task = Task.Run(() =>
@@ -451,15 +464,23 @@ public class LiveHardwareMonitor : IDisposable
         {
             if (task.Wait(LhmQueryTimeoutMs))
             {
-                return task.Result;
+                var snap = task.Result;
+                if (snap != null)
+                {
+                    _lastGoodLhmSnapshot = snap;
+                    _consecutiveLhmTimeouts = 0;
+                    return snap;
+                }
+                return null;
             }
 
-            LogAction?.Invoke($"LHM Update timed out after {LhmQueryTimeoutMs}ms.");
-            return null;
+            _consecutiveLhmTimeouts++;
+            LogAction?.Invoke($"LHM Update timed out after {LhmQueryTimeoutMs}ms (grace {_consecutiveLhmTimeouts}/{MaxTimeoutGraceTicks}).");
+            return _consecutiveLhmTimeouts <= MaxTimeoutGraceTicks ? _lastGoodLhmSnapshot : null;
         }
         catch
         {
-            return null;
+            return _consecutiveLhmTimeouts < MaxTimeoutGraceTicks ? _lastGoodLhmSnapshot : null;
         }
     }
 
@@ -940,20 +961,52 @@ public class LiveHardwareMonitor : IDisposable
 
             // ==================== 4. COOLING & FANS (REAL SENSORS ONLY) ====================
             float coolPumpRpm = -1f, coolRadRpm = -1f, coolIntakeRpm = -1f, coolExhaustRpm = -1f;
+            var firstFourFanNames = new List<string>();
+            var extraFans = new List<object>();
+
             if (lhm != null && lhm.FanRpms.Count > 0)
             {
                 var pumpEntry = lhm.FanRpms.FirstOrDefault(f => f.Name.Contains("Pump", StringComparison.OrdinalIgnoreCase));
-                if (pumpEntry.Rpm <= 0)
-                    pumpEntry = lhm.FanRpms.OrderByDescending(f => f.Rpm).First();
+                int pumpIdx = pumpEntry.Rpm > 0
+                    ? lhm.FanRpms.IndexOf(pumpEntry)
+                    : lhm.FanRpms.Select((f, idx) => (f.Rpm, idx)).OrderByDescending(x => x.Rpm).First().idx;
 
+                pumpEntry = lhm.FanRpms[pumpIdx];
                 coolPumpRpm = pumpEntry.Rpm;
+                firstFourFanNames.Add(SanitizeHardwareName(pumpEntry.Name));
+
                 var remainingFans = lhm.FanRpms
-                    .Where(f => f.Name != pumpEntry.Name || Math.Abs(f.Rpm - pumpEntry.Rpm) > 1)
+                    .Where((_, idx) => idx != pumpIdx)
                     .ToList();
 
-                if (remainingFans.Count > 0) coolRadRpm = remainingFans[0].Rpm;
-                if (remainingFans.Count > 1) coolIntakeRpm = remainingFans[1].Rpm;
-                if (remainingFans.Count > 2) coolExhaustRpm = remainingFans[2].Rpm;
+                if (remainingFans.Count > 0)
+                {
+                    coolRadRpm = remainingFans[0].Rpm;
+                    firstFourFanNames.Add(SanitizeHardwareName(remainingFans[0].Name));
+                }
+                if (remainingFans.Count > 1)
+                {
+                    coolIntakeRpm = remainingFans[1].Rpm;
+                    firstFourFanNames.Add(SanitizeHardwareName(remainingFans[1].Name));
+                }
+                if (remainingFans.Count > 2)
+                {
+                    coolExhaustRpm = remainingFans[2].Rpm;
+                    firstFourFanNames.Add(SanitizeHardwareName(remainingFans[2].Name));
+                }
+
+                for (int i = 3; i < remainingFans.Count; i++)
+                {
+                    var fan = remainingFans[i];
+                    float rpm = fan.Rpm;
+                    extraFans.Add(new
+                    {
+                        id = $"cool_extra_{i - 2}",
+                        name = SanitizeHardwareName(fan.Name),
+                        value = Math.Round(rpm).ToString(),
+                        percent = (float)Math.Round(Math.Clamp(rpm / 2800f * 100f, 0f, 100f))
+                    });
+                }
             }
 
             dict["cool_pump_rpm"] = coolPumpRpm > 0
@@ -969,7 +1022,20 @@ public class LiveHardwareMonitor : IDisposable
                 ? new SensorWebValue { Value = Math.Round(coolExhaustRpm).ToString(), Unit = "RPM", Percent = (float)Math.Round(Math.Clamp(coolExhaustRpm / 2800f * 100f, 0f, 100f)) }
                 : NotAvailable();
 
-            bool coolerHasData = coolPumpRpm > 0 || coolRadRpm > 0 || coolIntakeRpm > 0 || coolExhaustRpm > 0;
+            dict["cool_fan_names_json"] = new SensorWebValue
+            {
+                Value = JsonSerializer.Serialize(firstFourFanNames),
+                Unit = "",
+                Percent = 100
+            };
+            dict["cool_extra_fans_json"] = new SensorWebValue
+            {
+                Value = JsonSerializer.Serialize(extraFans),
+                Unit = "",
+                Percent = extraFans.Count > 0 ? 100 : 0
+            };
+
+            bool coolerHasData = coolPumpRpm > 0 || coolRadRpm > 0 || coolIntakeRpm > 0 || coolExhaustRpm > 0 || extraFans.Count > 0;
             dict["cooler_has_data"] = new SensorWebValue { Value = coolerHasData ? "1" : "0", Unit = "", Percent = coolerHasData ? 100 : 0 };
 
             // ==================== 5 & 6. REAL STORAGE DRIVES (PHYSICAL MATCHED) ====================
@@ -999,6 +1065,32 @@ public class LiveHardwareMonitor : IDisposable
             float? drv2Read = CombineThroughput(st2 != null && st2.ReadMb >= 0 ? st2.ReadMb : null, drv2IoRead);
             float? drv2Write = CombineThroughput(st2 != null && st2.WriteMb >= 0 ? st2.WriteMb : null, drv2IoWrite);
             PopulateStorageEntries(dict, "nvme2", st2, drv2, drv2Read, drv2Write);
+
+            int extraDiskCount = Math.Max(0, Math.Min(4, drives.Count - 2));
+            dict["disk_extra_count"] = new SensorWebValue
+            {
+                Value = extraDiskCount.ToString(),
+                Unit = "",
+                Percent = extraDiskCount > 0 ? 100 : 0
+            };
+
+            for (int i = 2; i < Math.Min(6, drives.Count); i++)
+            {
+                int slotNum = i + 1;
+                var extraDrv = drives[i];
+                var extraSt = MatchStorageReading(extraDrv, lhmStorages, usedStorageReadings);
+                string extraModel = FormatDiskDisplayName(extraSt?.Name, extraDrv.ModelName, null);
+                if (string.IsNullOrWhiteSpace(extraModel))
+                    extraModel = $"Depolama Birimi {slotNum}";
+
+                var (exIoRead, exIoWrite) = ReadPerDriveThroughputMb(extraDrv.Root);
+                float? exRead = CombineThroughput(extraSt != null && extraSt.ReadMb >= 0 ? extraSt.ReadMb : null, exIoRead);
+                float? exWrite = CombineThroughput(extraSt != null && extraSt.WriteMb >= 0 ? extraSt.WriteMb : null, exIoWrite);
+
+                PopulateStorageEntries(dict, $"nvme{slotNum}", extraSt, extraDrv, exRead, exWrite);
+                dict[$"hw_disk{slotNum}_name"] = new SensorWebValue { Value = extraModel, Unit = "", Percent = 100 };
+                dict[$"hw_disk{slotNum}_drive"] = new SensorWebValue { Value = extraDrv.Root.TrimEnd('\\'), Unit = "", Percent = 100 };
+            }
 
             // ==================== 7. NETWORK: ETHERNET ====================
             dict["eth_down"] = new SensorWebValue { Value = Math.Round(netInfo.EthDownMb, 2).ToString(), Unit = "MB/s", Percent = Math.Clamp(netInfo.EthDownMb / 125f * 100, 0, 100) };
@@ -1111,10 +1203,13 @@ public class LiveHardwareMonitor : IDisposable
             // ==================== 11. ROLLING HISTORY FOR SPARKLINES ====================
             if (cpuTemp >= 0) RecordHistoryPoint("cpu_temp", Math.Clamp(cpuTemp, 0, 100));
             RecordHistoryPoint("cpu_usage", safeCpuUsage);
+            if (cpuPower > 0) RecordHistoryPoint("cpu_power", cpuPower);
             if (pGpu != null && pGpu.Temp >= 0) RecordHistoryPoint("gpu_temp", Math.Clamp(pGpu.Temp, 0, 100));
             if (pGpu != null && pGpu.Usage >= 0) RecordHistoryPoint("gpu_usage", pGpu.Usage);
+            if (pGpu != null && pGpu.Power > 0) RecordHistoryPoint("gpu_power", pGpu.Power);
             if (iGpu != null && iGpu.Usage >= 0) RecordHistoryPoint("igpu_usage", iGpu.Usage);
             if (ramLoad >= 0) RecordHistoryPoint("ram_usage", Math.Clamp(ramLoad, 0f, 100f));
+            if (ramUsedGb >= 0) RecordHistoryPoint("ram_used", ramUsedGb);
             RecordHistoryPoint("eth_down", netInfo.EthDownMb);
             RecordHistoryPoint("eth_up", netInfo.EthUpMb);
             RecordHistoryPoint("wifi_down", netInfo.WifiDownMb);
@@ -1714,7 +1809,11 @@ public class LiveHardwareMonitor : IDisposable
         double seconds = (now - _prevNetTime).TotalSeconds;
         _prevNetTime = now;
 
-        if ((now - _lastPingTime).TotalSeconds >= 5 && (res.EthConnected || res.WifiConnected))
+        if (!res.EthConnected && !res.WifiConnected)
+        {
+            _lastPingMs = -1;
+        }
+        else if ((now - _lastPingTime).TotalSeconds >= 5)
         {
             if (Interlocked.CompareExchange(ref _isPingInFlight, 1, 0) == 0)
             {
@@ -1725,10 +1824,15 @@ public class LiveHardwareMonitor : IDisposable
                     {
                         using var ping = new Ping();
                         var reply = ping.Send("1.1.1.1", PingTimeoutMs);
-                        if (reply.Status == IPStatus.Success && reply.RoundtripTime > 0)
-                            _lastPingMs = reply.RoundtripTime;
+                        if (reply.Status == IPStatus.Success)
+                            _lastPingMs = Math.Max(1, reply.RoundtripTime);
+                        else
+                            _lastPingMs = -1;
                     }
-                    catch { }
+                    catch
+                    {
+                        _lastPingMs = -1;
+                    }
                     finally
                     {
                         Interlocked.Exchange(ref _isPingInFlight, 0);
@@ -2029,24 +2133,25 @@ public class LiveHardwareMonitor : IDisposable
 
         var ordered = all
             .OrderByDescending(x => x.Root.StartsWith("C", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(x => x.Root.StartsWith("D", StringComparison.OrdinalIgnoreCase))
             .ThenBy(x => x.Root, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         var first = ordered[0];
         var result = new List<(string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)> { first };
+        var seenDevices = new HashSet<int>();
+        if (first.DeviceNumber >= 0) seenDevices.Add(first.DeviceNumber);
 
-        var secondDistinct = ordered
-            .Skip(1)
-            .Where(x => first.DeviceNumber < 0 || x.DeviceNumber < 0 || x.DeviceNumber != first.DeviceNumber)
-            .OrderByDescending(x => x.Root.StartsWith("D", StringComparison.OrdinalIgnoreCase))
-            .ThenByDescending(x => x.TotalGb)
-            .FirstOrDefault();
-
-        if (!string.IsNullOrEmpty(secondDistinct.Root))
+        foreach (var cand in ordered.Skip(1))
         {
-            result.Add(secondDistinct);
+            if (result.Count >= 6) break;
+            if (cand.DeviceNumber < 0 || seenDevices.Add(cand.DeviceNumber))
+            {
+                result.Add(cand);
+            }
         }
-        else if (ordered.Count > 1)
+
+        if (result.Count < 2 && ordered.Count > 1)
         {
             result.Add(ordered[1]);
         }

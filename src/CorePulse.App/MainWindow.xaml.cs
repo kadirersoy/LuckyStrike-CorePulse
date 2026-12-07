@@ -37,6 +37,15 @@ public partial class MainWindow : Window
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT
     {
@@ -79,6 +88,10 @@ public partial class MainWindow : Window
     private const int WM_ENDSESSION = 0x0016;
     private const uint MSGFLT_ALLOW = 1;
     private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_TRANSPARENT = 0x00000020;
+    private const int WS_EX_LAYERED = 0x00080000;
+    private const uint LWA_ALPHA = 0x00000002;
 
     // ==================== FIELDS ====================
     public static void Log(string msg)
@@ -89,6 +102,8 @@ public partial class MainWindow : Window
     private readonly LiveHardwareMonitor _liveMonitor;
     private readonly ConfigService _configService = new();
     private readonly AutoStandbyCleanerService _autoStandbyCleaner = new();
+    private readonly TelemetryCsvLogger _csvLogger = new();
+    private readonly List<Window> _clickThroughPopouts = new();
     private AppSettings _appSettings;
     private NativeTrayIcon? _trayIcon;
     private CoreWebView2Environment? _webViewEnv;
@@ -114,6 +129,7 @@ public partial class MainWindow : Window
         Log("Application constructor initialized.");
         _appSettings = _configService.LoadSettings();
         _liveMonitor = new LiveHardwareMonitor { LogAction = Log };
+        _liveMonitor.SetPollingInterval(_appSettings.PollingIntervalMs);
 
         _autoStandbyCleaner.StandbyAutoPurged += OnAutoStandbyPurged;
         _autoStandbyCleaner.Configure(_appSettings.AutoStandbyCleanEnabled, _appSettings.AutoStandbyFreeThresholdPercent);
@@ -303,7 +319,8 @@ public partial class MainWindow : Window
 
     private void SaveStartWithWindowsSetting(bool enabled)
     {
-        var result = WindowsStartupService.SetEnabled(enabled);
+        bool isEn = string.Equals(_appSettings.Language, "en", StringComparison.OrdinalIgnoreCase);
+        var result = WindowsStartupService.SetEnabled(enabled, isEnglish: isEn);
         if (!result.Success)
         {
             SendToastToWeb(result.Message);
@@ -317,6 +334,20 @@ public partial class MainWindow : Window
         SendToastToWeb(enabled
             ? T("Windows ile otomatik başlatma açıldı ✓", "Start with Windows enabled ✓")
             : T("Windows ile otomatik başlatma kapatıldı", "Start with Windows disabled"));
+    }
+
+    private void SavePollingIntervalSetting(int intervalMs)
+    {
+        int normalized = ConfigService.NormalizePollingInterval(intervalMs);
+        _appSettings = _configService.LoadSettings();
+        _appSettings.PollingIntervalMs = normalized;
+        _configService.SaveSettings(_appSettings);
+
+        _liveMonitor.SetPollingInterval(normalized);
+        SendFooterMetaToWeb();
+
+        string label = normalized < 1000 ? $"{normalized} ms" : $"{normalized / 1000} {T("sn", "s")}";
+        SendToastToWeb(T($"Yenileme hızı: {label} ✓", $"Polling rate: {label} ✓"));
     }
 
     private void SaveLanguageSetting(string lang)
@@ -337,7 +368,7 @@ public partial class MainWindow : Window
         {
             if (IsVisible)
             {
-                SendToastToWeb($"Otomatik {message}");
+                SendToastToWeb(T($"Otomatik {message}", $"Auto {message}"));
             }
         });
     }
@@ -445,7 +476,8 @@ public partial class MainWindow : Window
             var itemRam = new MenuItem { Header = T("⚡ Standby Bellek Temizle", "⚡ Purge Standby Memory") };
             itemRam.Click += (_, _) =>
             {
-                var res = MemoryOptimizer.PurgeStandbyMemory();
+                bool isEn = string.Equals(_appSettings.Language, "en", StringComparison.OrdinalIgnoreCase);
+                var res = MemoryOptimizer.PurgeStandbyMemory(isEn);
                 SendToastToWeb(res.Message);
             };
 
@@ -535,6 +567,24 @@ public partial class MainWindow : Window
                 SaveBackgroundTelemetrySetting(!bgEnabled);
             };
 
+            int curPoll = _appSettings.PollingIntervalMs;
+            string curPollLabel = curPoll < 1000 ? $"{curPoll} ms" : $"{curPoll / 1000} {T("sn", "s")}";
+            var itemPollingMenu = new MenuItem { Header = T($"⏱️ Yenileme Hızı ({curPollLabel})", $"⏱️ Polling Rate ({curPollLabel})") };
+            int[] pollOptions = { 500, 1000, 2000, 5000 };
+            foreach (int pMs in pollOptions)
+            {
+                int selectedMs = pMs;
+                string pLabel = selectedMs < 1000 ? $"{selectedMs} ms" : $"{selectedMs / 1000} {T("sn", "s")}";
+                var pItem = new MenuItem
+                {
+                    Header = pLabel,
+                    IsCheckable = true,
+                    IsChecked = (curPoll == selectedMs)
+                };
+                pItem.Click += (_, _) => SavePollingIntervalSetting(selectedMs);
+                itemPollingMenu.Items.Add(pItem);
+            }
+
             bool startWithWindows = _appSettings.StartWithWindows;
             string startupStatusText = startWithWindows ? T("Açık", "On") : T("Kapalı", "Off");
             var itemStartWithWindows = new MenuItem
@@ -552,12 +602,22 @@ public partial class MainWindow : Window
             itemExit.Click += (_, _) => RealExitApplication();
 
             menu.Items.Add(itemShow);
+            if (_clickThroughPopouts.Count > 0)
+            {
+                var itemUnlockOverlays = new MenuItem
+                {
+                    Header = T($"🔓 Overlay Kilidini Aç ({_clickThroughPopouts.Count})", $"🔓 Unlock Click-Through HUDs ({_clickThroughPopouts.Count})")
+                };
+                itemUnlockOverlays.Click += (_, _) => UnlockAllClickThroughPopouts();
+                menu.Items.Add(itemUnlockOverlays);
+            }
             menu.Items.Add(new Separator());
             menu.Items.Add(itemRam);
             menu.Items.Add(itemAutoToggle);
             menu.Items.Add(itemThresholdMenu);
             menu.Items.Add(new Separator());
             menu.Items.Add(itemBgTelemetry);
+            menu.Items.Add(itemPollingMenu);
             menu.Items.Add(itemStartWithWindows);
             menu.Items.Add(new Separator());
             menu.Items.Add(itemExit);
@@ -641,7 +701,7 @@ public partial class MainWindow : Window
 
         var dlg = new Window
         {
-            Title = "CorePulse - Otomatik Standby Eşiği",
+            Title = T("CorePulse - Otomatik Standby Eşiği", "CorePulse - Auto Standby Threshold"),
             Width = 380,
             SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize,
@@ -662,7 +722,7 @@ public partial class MainWindow : Window
 
         var titleText = new TextBlock
         {
-            Text = "⚡ Otomatik Standby Bellek Temizliği",
+            Text = T("⚡ Otomatik Standby Bellek Temizliği", "⚡ Auto Standby Memory Cleaner"),
             Foreground = textLight,
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
@@ -699,7 +759,9 @@ public partial class MainWindow : Window
 
         var descText = new TextBlock
         {
-            Text = "Boş (Free) RAM, toplam fiziksel belleğin belirlediğiniz yüzdesinin altına düştüğünde yalnızca Standby (önbelleğe alınmış) RAM sessizce temizlenir.",
+            Text = T(
+                "Boş (Free) RAM, toplam fiziksel belleğin belirlediğiniz yüzdesinin altına düştüğünde yalnızca Standby (önbelleğe alınmış) RAM sessizce temizlenir.",
+                "When Free RAM drops below the selected percentage of total physical memory, only the Standby (cached) memory list is silently purged."),
             Foreground = textMuted,
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
@@ -708,7 +770,7 @@ public partial class MainWindow : Window
 
         var inputLabel = new TextBlock
         {
-            Text = "Tetikleme Eşiği (Toplam RAM yüzdesi, %1 - %50):",
+            Text = T("Tetikleme Eşiği (Toplam RAM yüzdesi, %1 - %50):", "Trigger Threshold (% of Total RAM, 1% - 50%):"),
             Foreground = textLight,
             FontSize = 12,
             FontWeight = FontWeights.Medium,
@@ -766,13 +828,15 @@ public partial class MainWindow : Window
             {
                 previewText.Foreground = cyanAccent;
                 previewText.Text = totalGb > 0
-                    ? $"Boş RAM < %{val} (~{totalGb * val / 100.0:F2} GB / {totalGb:F1} GB) olduğunda otomatik temizlenir."
-                    : $"Boş RAM < %{val} olduğunda otomatik temizlenir.";
+                    ? T($"Boş RAM < %{val} (~{totalGb * val / 100.0:F2} GB / {totalGb:F1} GB) olduğunda otomatik temizlenir.",
+                        $"Automatically cleans when Free RAM < {val}% (~{totalGb * val / 100.0:F2} GB / {totalGb:F1} GB).")
+                    : T($"Boş RAM < %{val} olduğunda otomatik temizlenir.",
+                        $"Automatically cleans when Free RAM < {val}%.");
             }
             else
             {
                 previewText.Foreground = errorBrush;
-                previewText.Text = "Lütfen 1 ile 50 arasında bir tam sayı girin.";
+                previewText.Text = T("Lütfen 1 ile 50 arasında bir tam sayı girin.", "Please enter a whole number between 1 and 50.");
             }
         }
 
@@ -781,21 +845,21 @@ public partial class MainWindow : Window
 
         var enableCheckbox = new CheckBox
         {
-            Content = "Otomatik Standby temizliğini etkinleştir",
+            Content = T("Otomatik Standby temizliğini etkinleştir", "Enable automatic Standby cleaning"),
             IsChecked = _appSettings.AutoStandbyCleanEnabled,
             Foreground = textLight,
             FontSize = 12,
             Margin = new Thickness(0, 0, 0, 16)
         };
 
-        var cancelBtn = CreateDarkDialogButton("İptal", surfaceBg, textLight, borderSlate, new Thickness(1));
+        var cancelBtn = CreateDarkDialogButton(T("İptal", "Cancel"), surfaceBg, textLight, borderSlate, new Thickness(1));
         cancelBtn.Width = 86;
         cancelBtn.Height = 30;
         cancelBtn.Margin = new Thickness(0, 0, 8, 0);
         cancelBtn.Click += (_, _) => dlg.Close();
 
         var cyanSaveHover = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(34, 211, 238));
-        var saveBtn = CreateDarkDialogButton("Kaydet", cyanHover, bgDark, cyanHover, new Thickness(0), cyanSaveHover);
+        var saveBtn = CreateDarkDialogButton(T("Kaydet", "Save"), cyanHover, bgDark, cyanHover, new Thickness(0), cyanSaveHover);
         saveBtn.Width = 96;
         saveBtn.Height = 30;
         saveBtn.FontWeight = FontWeights.Bold;
@@ -814,8 +878,8 @@ public partial class MainWindow : Window
 
             bool isEnabled = enableCheckbox.IsChecked == true;
             SaveAutoStandbySettings(isEnabled, val, notifyWebToast: false);
-            string statusStr = isEnabled ? "Açık" : "Kapalı";
-            SendToastToWeb($"Otomatik Standby ayarı kaydedildi: {statusStr} (<%{val}) ✓");
+            string statusStr = isEnabled ? T("Açık", "On") : T("Kapalı", "Off");
+            SendToastToWeb(T($"Otomatik Standby ayarı kaydedildi: {statusStr} (<%{val}) ✓", $"Auto Standby setting saved: {statusStr} (<{val}%) ✓"));
             dlg.Close();
         }
 
@@ -877,6 +941,7 @@ public partial class MainWindow : Window
         _isExplicitExit = true;
         try { _thresholdDialog?.Close(); } catch { }
         try { _updateDialog?.Close(); } catch { }
+        _csvLogger.Dispose();
         _autoStandbyCleaner.Dispose();
         _trayIcon?.Dispose();
         _liveMonitor.Stop();
@@ -896,7 +961,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 4, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 4, 0, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SendFooterMetaToWeb();
         }
@@ -911,7 +976,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 4, 0);
+        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 4, 0, 0);
         string currentVerText = $"v{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
         bool isMsi = UpdateService.IsMsiInstalled();
 
@@ -1209,10 +1274,14 @@ public partial class MainWindow : Window
                     }
                     catch { }
 
-                    Process.Start(new ProcessStartInfo("msiexec.exe", $"/i \"{destPath}\" /passive /norestart")
+                    var msiProc = Process.Start(new ProcessStartInfo("msiexec.exe", $"/i \"{destPath}\" /passive /norestart")
                     {
                         UseShellExecute = false
                     });
+                    if (msiProc == null)
+                    {
+                        throw new InvalidOperationException(T("msiexec başlatılamadı.", "Failed to start msiexec."));
+                    }
                     dlg.Close();
                     RealExitApplication(forceProcessExit: true);
                     return;
@@ -1393,7 +1462,7 @@ public partial class MainWindow : Window
 
             var popWin = new Window
             {
-                Title = "CorePulse - Canlı HUD",
+                Title = T("CorePulse - Canlı HUD", "CorePulse - Live HUD"),
                 Width = winW,
                 Height = winH,
                 MinWidth = 240,
@@ -1416,7 +1485,7 @@ public partial class MainWindow : Window
             // Custom Dark Theme Title Bar matching CorePulse Main Header
             var titleText = new TextBlock
             {
-                Text = "CorePulse - Canlı HUD",
+                Text = T("CorePulse - Canlı HUD", "CorePulse - Live HUD"),
                 Foreground = textLight,
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
@@ -1488,12 +1557,55 @@ public partial class MainWindow : Window
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(4, 0, 8, 0)
             };
-            rightButtonsStack.Children.Add(CreateCaptionButton("—", "Simge Durumuna Küçült", btnHover, () => popWin.WindowState = WindowState.Minimized));
-            rightButtonsStack.Children.Add(CreateCaptionButton("▢", "Ekranı Kapla / Geri Yükle", btnHover, () =>
+
+            var pinActiveBg = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 116, 144));
+            Border? pinBtn = null;
+            void RefreshPinStyle()
+            {
+                if (pinBtn == null) return;
+                bool pinned = popWin.Topmost;
+                pinBtn.Background = pinned ? pinActiveBg : btnBg;
+                if (pinBtn.Child is TextBlock tb)
+                    tb.Foreground = pinned ? System.Windows.Media.Brushes.White : textMuted;
+            }
+            pinBtn = CreateCaptionButton("📌", T("Her Zaman Üstte (Pin)", "Always on Top (Pin)"), btnHover, () =>
+            {
+                popWin.Topmost = !popWin.Topmost;
+                RefreshPinStyle();
+            });
+            pinBtn.MouseLeave += (_, _) => RefreshPinStyle();
+
+            double[] opacitySteps = { 1.0, 0.85, 0.70, 0.55 };
+            int opacityIdx = 0;
+            var opacityBtn = CreateCaptionButton("◐", T("Saydamlık (%100 / %85 / %70 / %55)", "Opacity (100% / 85% / 70% / 55%)"), btnHover, () =>
+            {
+                opacityIdx = (opacityIdx + 1) % opacitySteps.Length;
+                SetWindowOverlayAppearance(popWin, opacitySteps[opacityIdx]);
+            });
+
+            var ghostBtn = CreateCaptionButton("👻", T("Tıklama Geçirgen Overlay (Oyun İçi)", "Click-Through Overlay (Gaming HUD)"), btnHover, () =>
+            {
+                popWin.Topmost = true;
+                RefreshPinStyle();
+                double targetAlpha = Math.Min(opacitySteps[opacityIdx], 0.80);
+                SetWindowOverlayAppearance(popWin, targetAlpha, clickThrough: true);
+                if (!_clickThroughPopouts.Contains(popWin))
+                    _clickThroughPopouts.Add(popWin);
+                SendFooterMetaToWeb();
+                SendToastToWeb(T(
+                    "HUD tıklama geçirgen moda alındı. Kilidi üst çubuk veya tepsi menüsünden açabilirsiniz.",
+                    "HUD switched to click-through overlay. Unlock from top bar or tray menu."));
+            });
+
+            rightButtonsStack.Children.Add(pinBtn);
+            rightButtonsStack.Children.Add(opacityBtn);
+            rightButtonsStack.Children.Add(ghostBtn);
+            rightButtonsStack.Children.Add(CreateCaptionButton("—", T("Simge Durumuna Küçült", "Minimize"), btnHover, () => popWin.WindowState = WindowState.Minimized));
+            rightButtonsStack.Children.Add(CreateCaptionButton("▢", T("Ekranı Kapla / Geri Yükle", "Maximize / Restore"), btnHover, () =>
             {
                 popWin.WindowState = popWin.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
             }));
-            rightButtonsStack.Children.Add(CreateCaptionButton("✕", "Kapat", btnCloseHover, () => popWin.Close()));
+            rightButtonsStack.Children.Add(CreateCaptionButton("✕", T("Kapat", "Close"), btnCloseHover, () => popWin.Close()));
 
             var headerGrid = new Grid { Background = bgDark, Height = 36 };
             headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1548,6 +1660,10 @@ public partial class MainWindow : Window
             popWin.Closed += (_, _) =>
             {
                 _openPopoutCount = Math.Max(0, _openPopoutCount - 1);
+                if (_clickThroughPopouts.Remove(popWin))
+                {
+                    SendFooterMetaToWeb();
+                }
                 UpdateMonitorRunningState();
             };
 
@@ -1633,7 +1749,8 @@ public partial class MainWindow : Window
                         });
                         break;
                     case "clearStandbyRam":
-                        var res = MemoryOptimizer.PurgeStandbyMemory();
+                        bool isEnRam = string.Equals(_appSettings.Language, "en", StringComparison.OrdinalIgnoreCase);
+                        var res = MemoryOptimizer.PurgeStandbyMemory(isEnRam);
                         SendToastToWeb(res.Message);
                         break;
                     case "openUpdateDialog":
@@ -1648,6 +1765,28 @@ public partial class MainWindow : Window
                             string newLang = langProp.GetString() ?? "tr";
                             Dispatcher.Invoke(() => SaveLanguageSetting(newLang));
                         }
+                        break;
+                    case "setPollingInterval":
+                        if (root.TryGetProperty("intervalMs", out var intProp) && intProp.TryGetInt32(out int intervalMs))
+                        {
+                            Dispatcher.Invoke(() => SavePollingIntervalSetting(intervalMs));
+                        }
+                        break;
+                    case "toggleCsvLogging":
+                        Dispatcher.Invoke(ToggleCsvLogging);
+                        break;
+                    case "exportProfile":
+                        if (root.TryGetProperty("json", out var profProp))
+                        {
+                            string profileJson = profProp.GetString() ?? "{}";
+                            Dispatcher.Invoke(() => ExportProfileToFile(profileJson));
+                        }
+                        break;
+                    case "importProfile":
+                        Dispatcher.Invoke(ImportProfileFromFile);
+                        break;
+                    case "unlockClickThroughHuds":
+                        Dispatcher.Invoke(UnlockAllClickThroughPopouts);
                         break;
                     case "ready":
                         _isWebViewReady = true;
@@ -1668,6 +1807,126 @@ public partial class MainWindow : Window
         }
     }
 
+    private static void SetWindowOverlayAppearance(Window win, double opacity, bool? clickThrough = null)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(win).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+            bool needsLayered = opacity < 0.999 || clickThrough == true || (exStyle & WS_EX_LAYERED) != 0;
+            if (needsLayered)
+                exStyle |= WS_EX_LAYERED;
+            if (clickThrough.HasValue)
+            {
+                if (clickThrough.Value)
+                    exStyle |= WS_EX_TRANSPARENT;
+                else
+                    exStyle &= ~WS_EX_TRANSPARENT;
+            }
+            SetWindowLong(hwnd, GWL_EXSTYLE, exStyle);
+            if ((exStyle & WS_EX_LAYERED) != 0)
+            {
+                byte alpha = (byte)Math.Clamp(Math.Round(opacity * 255), 30, 255);
+                SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+            }
+        }
+        catch { }
+    }
+
+    private void UnlockAllClickThroughPopouts()
+    {
+        foreach (var w in _clickThroughPopouts.ToArray())
+        {
+            SetWindowOverlayAppearance(w, 1.0, clickThrough: false);
+        }
+        _clickThroughPopouts.Clear();
+        SendFooterMetaToWeb();
+        SendToastToWeb(T("Tıklama geçirgen overlay kilidi açıldı ✓", "Click-through overlay HUDs unlocked ✓"));
+    }
+
+    private void ToggleCsvLogging()
+    {
+        if (_csvLogger.IsRecording)
+        {
+            int count = _csvLogger.SampleCount;
+            string? file = _csvLogger.CurrentFilePath;
+            _csvLogger.Stop();
+            SendFooterMetaToWeb();
+            SendToastToWeb(T($"CSV kaydı durduruldu ({count} örnek): {Path.GetFileName(file)}", $"CSV logging stopped ({count} samples): {Path.GetFileName(file)}"));
+            return;
+        }
+
+        var sfd = new SaveFileDialog
+        {
+            Title = T("Telemetri CSV Kayıt Konumu", "Save Telemetry CSV Log"),
+            FileName = $"CorePulse_Log_{DateTime.Now:yyyyMMdd_HHmmss}.csv",
+            Filter = "CSV File (*.csv)|*.csv",
+            DefaultExt = ".csv"
+        };
+        if (sfd.ShowDialog(this) != true || string.IsNullOrWhiteSpace(sfd.FileName))
+            return;
+
+        try
+        {
+            _csvLogger.Start(sfd.FileName);
+            SendFooterMetaToWeb();
+            SendToastToWeb(T("CSV telemetri kaydı başlatıldı 🔴", "CSV telemetry logging started 🔴"));
+        }
+        catch (Exception ex)
+        {
+            SendToastToWeb(T($"CSV kaydı başlatılamadı: {ex.Message}", $"Failed to start CSV log: {ex.Message}"));
+        }
+    }
+
+    private void ExportProfileToFile(string profileJson)
+    {
+        var sfd = new SaveFileDialog
+        {
+            Title = T("CorePulse Profilini Dışa Aktar", "Export CorePulse Profile"),
+            FileName = $"CorePulse_Profile_{DateTime.Now:yyyyMMdd}.json",
+            Filter = "JSON File (*.json)|*.json",
+            DefaultExt = ".json"
+        };
+        if (sfd.ShowDialog(this) != true || string.IsNullOrWhiteSpace(sfd.FileName))
+            return;
+
+        try
+        {
+            File.WriteAllText(sfd.FileName, profileJson, System.Text.Encoding.UTF8);
+            SendToastToWeb(T("Profil dosyaya kaydedildi ✓", "Profile exported ✓"));
+        }
+        catch (Exception ex)
+        {
+            SendToastToWeb(T($"Dışa aktarma hatası: {ex.Message}", $"Export failed: {ex.Message}"));
+        }
+    }
+
+    private void ImportProfileFromFile()
+    {
+        var ofd = new OpenFileDialog
+        {
+            Title = T("CorePulse Profilini İçe Aktar", "Import CorePulse Profile"),
+            Filter = "JSON File (*.json)|*.json"
+        };
+        if (ofd.ShowDialog(this) != true || string.IsNullOrWhiteSpace(ofd.FileName))
+            return;
+
+        try
+        {
+            string raw = File.ReadAllText(ofd.FileName, System.Text.Encoding.UTF8);
+            if (_isWebViewReady && MainWebView?.CoreWebView2 != null)
+            {
+                var argJson = JsonSerializer.Serialize(raw);
+                MainWebView.CoreWebView2.ExecuteScriptAsync($"if(window.applyImportedProfile) window.applyImportedProfile({argJson});");
+            }
+        }
+        catch (Exception ex)
+        {
+            SendToastToWeb(T($"İçe aktarma hatası: {ex.Message}", $"Import failed: {ex.Message}"));
+        }
+    }
+
     private void SendFooterMetaToWeb()
     {
         Dispatcher.BeginInvoke(() =>
@@ -1676,7 +1935,7 @@ public partial class MainWindow : Window
                 return;
 
             var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.3.0";
+            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.4.0";
 
             string updateStatus = "unknown";
             string latestVerText = verText;
@@ -1695,7 +1954,11 @@ public partial class MainWindow : Window
                 backgroundTelemetryEnabled = _appSettings.BackgroundTelemetryEnabled,
                 autoStandbyEnabled = _appSettings.AutoStandbyCleanEnabled,
                 autoStandbyThreshold = _appSettings.AutoStandbyFreeThresholdPercent,
-                pawnIoInstalled = _liveMonitor.IsKernelDriverAvailable
+                pawnIoInstalled = _liveMonitor.IsKernelDriverAvailable,
+                pollingIntervalMs = _appSettings.PollingIntervalMs,
+                isCsvRecording = _csvLogger.IsRecording,
+                csvSampleCount = _csvLogger.SampleCount,
+                clickThroughCount = _clickThroughPopouts.Count
             });
             MainWebView.CoreWebView2.ExecuteScriptAsync($"if(window.updateFooterMeta) window.updateFooterMeta({payload});");
         });
@@ -1785,6 +2048,13 @@ public partial class MainWindow : Window
     {
         try
         {
+            if (_csvLogger.IsRecording)
+            {
+                _csvLogger.WriteSample(telemetry);
+                if (_csvLogger.SampleCount % 5 == 1)
+                    SendFooterMetaToWeb();
+            }
+
             var json = JsonSerializer.Serialize(telemetry);
 
             Dispatcher.BeginInvoke(() =>
@@ -1818,6 +2088,7 @@ public partial class MainWindow : Window
         }
         else
         {
+            _csvLogger.Dispose();
             _autoStandbyCleaner.Dispose();
             _trayIcon?.Dispose();
             _liveMonitor.Stop();

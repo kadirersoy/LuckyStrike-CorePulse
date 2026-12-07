@@ -184,11 +184,15 @@ public static class MemoryOptimizer
     /// <summary>
     /// Yalnızca Windows Standby (Önbelleğe Alınmış) RAM listesini temizler; aktif uygulamalara ve pagefile'a dokunmaz.
     /// </summary>
-    public static (bool Success, string Message, long FreedBytes) PurgeStandbyMemory()
+    public static (bool Success, string Message, long FreedBytes) PurgeStandbyMemory(bool isEnglish = false)
     {
         if (!IsAdministrator())
         {
-            return (false, "Standby belleği temizlemek için CorePulse Yönetici olarak çalıştırılmalıdır.", 0);
+            return (false,
+                isEnglish
+                    ? "CorePulse must run as Administrator to purge standby memory."
+                    : "Standby belleği temizlemek için CorePulse Yönetici olarak çalıştırılmalıdır.",
+                0);
         }
 
         var before = GetMemoryListSnapshot();
@@ -211,18 +215,30 @@ public static class MemoryOptimizer
             {
                 double freedMb = freed / (1024.0 * 1024.0);
                 string text = freedMb >= 1024
-                    ? $"Standby bellek temizlendi ({(freedMb / 1024.0):F1} GB önbellek boşaltıldı) ✓"
-                    : $"Standby bellek temizlendi ({freedMb:F0} MB önbellek boşaltıldı) ✓";
+                    ? (isEnglish
+                        ? $"Standby memory purged ({(freedMb / 1024.0):F1} GB cache freed) ✓"
+                        : $"Standby bellek temizlendi ({(freedMb / 1024.0):F1} GB önbellek boşaltıldı) ✓")
+                    : (isEnglish
+                        ? $"Standby memory purged ({freedMb:F0} MB cache freed) ✓"
+                        : $"Standby bellek temizlendi ({freedMb:F0} MB önbellek boşaltıldı) ✓");
                 return (true, text, freed);
             }
             else
             {
-                return (false, $"Standby listesi temizlenemedi (NTSTATUS: 0x{status:X8})", 0);
+                return (false,
+                    isEnglish
+                        ? $"Failed to purge standby list (NTSTATUS: 0x{status:X8})"
+                        : $"Standby listesi temizlenemedi (NTSTATUS: 0x{status:X8})",
+                    0);
             }
         }
         catch (Exception ex)
         {
-            return (false, $"Bellek optimizasyonu hatası: {ex.Message}", 0);
+            return (false,
+                isEnglish
+                    ? $"Memory optimization error: {ex.Message}"
+                    : $"Bellek optimizasyonu hatası: {ex.Message}",
+                0);
         }
     }
 

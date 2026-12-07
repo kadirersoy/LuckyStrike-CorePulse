@@ -24,15 +24,16 @@ public static class UpdateService
     private const string LatestReleaseApiUrl = "https://api.github.com/repos/kadirersoy/LuckyStrike-CorePulse/releases/latest";
     private const string RegistryKeyPath = @"Software\LuckyStrike\CorePulse";
 
-    private static readonly HttpClient Http = CreateHttpClient();
+    private static readonly HttpClient ApiHttp = CreateHttpClient(TimeSpan.FromSeconds(15));
+    private static readonly HttpClient DownloadHttp = CreateHttpClient(TimeSpan.FromMinutes(10));
 
-    private static HttpClient CreateHttpClient()
+    private static HttpClient CreateHttpClient(TimeSpan timeout)
     {
         var client = new HttpClient
         {
-            Timeout = TimeSpan.FromSeconds(15)
+            Timeout = timeout
         };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("CorePulse", "1.3"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("CorePulse", "1.4"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return client;
     }
@@ -70,7 +71,7 @@ public static class UpdateService
 
         try
         {
-            using var resp = await Http.GetAsync(LatestReleaseApiUrl, ct).ConfigureAwait(false);
+            using var resp = await ApiHttp.GetAsync(LatestReleaseApiUrl, ct).ConfigureAwait(false);
             resp.EnsureSuccessStatusCode();
 
             await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
@@ -154,7 +155,7 @@ public static class UpdateService
         string tempPath = destinationPath + ".downloading";
         try
         {
-            using var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            using var resp = await DownloadHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             resp.EnsureSuccessStatusCode();
 
             long totalBytes = resp.Content.Headers.ContentLength ?? -1L;
