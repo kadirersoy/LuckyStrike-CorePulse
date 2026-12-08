@@ -92,6 +92,10 @@ public partial class MainWindow : Window
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_LAYERED = 0x00080000;
     private const uint LWA_ALPHA = 0x00000002;
+    private const double BaseMinWidthDip = 360.0;
+    private const double BaseMinHeightDip = 440.0;
+    private const double FloorMinWidthDip = 220.0;
+    private const double FloorMinHeightDip = 280.0;
 
     // ==================== FIELDS ====================
     public static void Log(string msg)
@@ -203,11 +207,51 @@ public partial class MainWindow : Window
         {
             RootBorder.Padding = new Thickness(0);
             RootBorder.BorderThickness = new Thickness(0);
+            MainWebView.Margin = new Thickness(0);
         }
         else
         {
             RootBorder.Padding = new Thickness(0);
             RootBorder.BorderThickness = new Thickness(1);
+            MainWebView.Margin = new Thickness(4);
+        }
+    }
+
+    private void SyncMinWindowSizeToZoom()
+    {
+        double zoom = MainWebView?.ZoomFactor ?? 1.0;
+        if (double.IsNaN(zoom) || zoom <= 0.1) zoom = 1.0;
+
+        double targetMinW = Math.Max(FloorMinWidthDip, Math.Ceiling(BaseMinWidthDip * zoom));
+        double targetMinH = Math.Max(FloorMinHeightDip, Math.Ceiling(BaseMinHeightDip * zoom));
+
+        var helper = new WindowInteropHelper(this);
+        if (helper.Handle != IntPtr.Zero)
+        {
+            IntPtr monitor = MonitorFromWindow(helper.Handle, MONITOR_DEFAULTTONEAREST);
+            if (monitor != IntPtr.Zero)
+            {
+                var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (GetMonitorInfo(monitor, ref monitorInfo))
+                {
+                    var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+                    double scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+                    double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+                    double workDipW = Math.Max(FloorMinWidthDip, (monitorInfo.rcWork.Right - monitorInfo.rcWork.Left) / scaleX);
+                    double workDipH = Math.Max(FloorMinHeightDip, (monitorInfo.rcWork.Bottom - monitorInfo.rcWork.Top) / scaleY);
+                    targetMinW = Math.Min(targetMinW, workDipW);
+                    targetMinH = Math.Min(targetMinH, workDipH);
+                }
+            }
+        }
+
+        MinWidth = targetMinW;
+        MinHeight = targetMinH;
+
+        if (WindowState == WindowState.Normal)
+        {
+            if (Width < targetMinW) Width = targetMinW;
+            if (Height < targetMinH) Height = targetMinH;
         }
     }
 
@@ -519,7 +563,7 @@ public partial class MainWindow : Window
         });
     }
 
-    private static void HandleWmGetMinMaxInfo(IntPtr hwnd, IntPtr lParam)
+    private static void HandleWmGetMinMaxInfo(IntPtr hwnd, IntPtr lParam, Window? targetWindow = null)
     {
         if (hwnd == IntPtr.Zero || lParam == IntPtr.Zero) return;
         IntPtr monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
@@ -531,10 +575,36 @@ public partial class MainWindow : Window
         var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
         RECT rcWork = monitorInfo.rcWork;
         RECT rcMonitor = monitorInfo.rcMonitor;
+        int workW = Math.Abs(rcWork.Right - rcWork.Left);
+        int workH = Math.Abs(rcWork.Bottom - rcWork.Top);
+
         mmi.ptMaxPosition.X = Math.Abs(rcWork.Left - rcMonitor.Left);
         mmi.ptMaxPosition.Y = Math.Abs(rcWork.Top - rcMonitor.Top);
-        mmi.ptMaxSize.X = Math.Abs(rcWork.Right - rcWork.Left);
-        mmi.ptMaxSize.Y = Math.Abs(rcWork.Bottom - rcWork.Top);
+        mmi.ptMaxSize.X = workW;
+        mmi.ptMaxSize.Y = workH;
+
+        if (targetWindow != null)
+        {
+            double scaleX = 1.0;
+            double scaleY = 1.0;
+            try
+            {
+                var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(targetWindow);
+                if (dpi.DpiScaleX > 0) scaleX = dpi.DpiScaleX;
+                if (dpi.DpiScaleY > 0) scaleY = dpi.DpiScaleY;
+            }
+            catch { }
+
+            if (targetWindow.MinWidth > 0 && !double.IsInfinity(targetWindow.MinWidth))
+            {
+                mmi.ptMinTrackSize.X = Math.Min(workW, (int)Math.Ceiling(targetWindow.MinWidth * scaleX));
+            }
+            if (targetWindow.MinHeight > 0 && !double.IsInfinity(targetWindow.MinHeight))
+            {
+                mmi.ptMinTrackSize.Y = Math.Min(workH, (int)Math.Ceiling(targetWindow.MinHeight * scaleY));
+            }
+        }
+
         Marshal.StructureToPtr(mmi, lParam, true);
     }
 
@@ -542,7 +612,7 @@ public partial class MainWindow : Window
     {
         if (msg == WM_GETMINMAXINFO)
         {
-            HandleWmGetMinMaxInfo(hwnd, lParam);
+            HandleWmGetMinMaxInfo(hwnd, lParam, this);
             handled = true;
             return IntPtr.Zero;
         }
@@ -1130,7 +1200,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 5, 0, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 5, 1, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SendFooterMetaToWeb();
         }
@@ -1145,7 +1215,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 5, 0, 0);
+        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 5, 1, 0);
         string currentVerText = $"v{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
         bool isMsi = UpdateService.IsMsiInstalled();
 
@@ -1566,6 +1636,9 @@ public partial class MainWindow : Window
             await MainWebView.EnsureCoreWebView2Async(_webViewEnv);
             Log("EnsureCoreWebView2Async finished.");
 
+            MainWebView.ZoomFactorChanged += (_, _) => Dispatcher.BeginInvoke(SyncMinWindowSizeToZoom);
+            SyncMinWindowSizeToZoom();
+
             MainWebView.CoreWebView2.Settings.IsStatusBarEnabled = false;
             MainWebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
 #if DEBUG
@@ -1626,7 +1699,7 @@ public partial class MainWindow : Window
             var popWebView = new Microsoft.Web.WebView2.Wpf.WebView2
             {
                 DefaultBackgroundColor = System.Drawing.Color.FromArgb(255, 8, 12, 20),
-                Margin = new Thickness(1)
+                Margin = new Thickness(4)
             };
 
             var popWin = new Window
@@ -1812,12 +1885,19 @@ public partial class MainWindow : Window
             rootGrid.Children.Add(headerBorder);
             rootGrid.Children.Add(popWebView);
 
-            popWin.Content = new Border
+            var popRootBorder = new Border
             {
                 Background = bgDark,
                 BorderBrush = borderSlate,
                 BorderThickness = new Thickness(1),
                 Child = rootGrid
+            };
+            popWin.Content = popRootBorder;
+            popWin.StateChanged += (_, _) =>
+            {
+                bool isMax = popWin.WindowState == WindowState.Maximized;
+                popRootBorder.BorderThickness = new Thickness(isMax ? 0 : 1);
+                popWebView.Margin = new Thickness(isMax ? 0 : 4);
             };
 
             if (Icon != null)
@@ -1844,7 +1924,7 @@ public partial class MainWindow : Window
                 {
                     if (msg == WM_GETMINMAXINFO)
                     {
-                        HandleWmGetMinMaxInfo(h, lp);
+                        HandleWmGetMinMaxInfo(h, lp, popWin);
                         handled = true;
                     }
                     return IntPtr.Zero;
@@ -2157,7 +2237,7 @@ public partial class MainWindow : Window
                 return;
 
             var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.5.0";
+            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.5.1";
 
             string updateStatus = "unknown";
             string latestVerText = verText;

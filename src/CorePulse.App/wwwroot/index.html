@@ -40,7 +40,7 @@
       </div>
 
       <!-- Sağ: Genel Kilit (Yanında Kaydet & Vazgeç), Görünüm ve Ayarlar -->
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center justify-end gap-1.5">
         <!-- Genel Kilit Butonu (Default: Kilitli) ve Kilit Açıldığında Yanında Gelen Kaydet / Vazgeç -->
         <div class="flex items-center gap-1.5">
           <button onclick="toggleGlobalLock()" id="btn-global-lock" class="px-3.5 py-1.5 rounded-xl font-semibold bg-slate-900 border border-slate-700 hover:border-cyan-500 text-slate-200 hover:text-white transition-all flex items-center gap-1.5 text-xs shadow-sm cursor-pointer" title="Tüm Panelleri Kilitle / Düzenlemeyi Aç">
@@ -1317,9 +1317,9 @@
     </div>
     <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
       <button type="button" id="footer-update-badge" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="hidden font-mono" style="background:rgba(244,63,94,0.16);border:1px solid rgba(244,63,94,0.55);color:#fda4af;border-radius:5px;padding:1px 6px;font-size:10px;font-weight:700;cursor:pointer;">⬆ Güncelle</button>
-      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.5.0</button>
-      <span style="color:#334155;">•</span>
-      <span>Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
+      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.5.1</button>
+      <span class="footer-brand-suffix" style="color:#334155;">•</span>
+      <span class="footer-brand-suffix">Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
     </div>
   </footer>
 

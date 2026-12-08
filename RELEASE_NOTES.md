@@ -1,13 +1,21 @@
-# ⚡ CorePulse v1.5.0 - Card Symmetry, Live Tray Temperature, Top Processes & Game Auto-HUD / Kart Standardizasyonu, Canlı Tepsi Sıcaklığı, Süreç İzleyici & Oyun Otomatik HUD
+# ⚡ CorePulse v1.5.1 - Zoom-Aware Minimum Window Size & Resize Border Fix / Yakınlaştırmaya Duyarlı Alt Boyut Sınırı & Kenar Boyutlandırma Düzeltmesi
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.5.0 Sürüm Notları:**  
-CPU kartının simetri ve metrik düzeni GPU kartıyla eşitlendi (**En Yoğun Çekirdek %** + alt sağ **Güç Tüketimi**); **Canlı Sistem Tepsisi Sıcaklık İkonu**, **En Çok Kaynak Kullanan İlk 5 İşlem Modalı**, **Oyun / Uygulama Otomatik HUD & Polling Hızı Otomasyonu**, **Tek Tıkla Oturum Özeti Kopyalama**, **SMBIOS Fiziksel RAM Kapasitesi** ve çoklu iyileştirme/hata düzeltmesi eklendi.
+**CorePulse v1.5.1 Sürüm Notları:**  
+Pencere küçültülürken tek kart genişliğinin altına düşme, alt durum çubuğunun (`#app-footer`) kesilmesi ve WebView2 çocuk penceresinin alt/kenar yeniden boyutlandırma tutamaçlarını yutması sorunu çözüldü; `v1.5.0` ile gelen tüm özellikleri içerir.
 
-#### ✨ v1.5.0 Yenilikleri & Düzeltmeleri:
+#### 🔧 v1.5.1 Düzeltmeleri:
+* **Win32 `WM_GETMINMAXINFO` Alt Boyut Sınırı (`ptMinTrackSize`) & Zoom Duyarlılığı:**
+  * Dikey ve çoklu monitör ekran kaplama (`Maximize`) desteğini bozmadan `ptMinTrackSize` Win32 değerleri eklendi.
+  * `MainWebView.ZoomFactorChanged` olayına bağlanan dinamik ölçekleme sayesinde pencere minimum boyutu `100%` ölçekte tek kart sığacak şekilde **`360×440`** olarak korunur; sayfa içeriği zoom ile küçültüldüğünde alt limit de orantılı biçimde (`220×280` tabanına kadar) uyarlanır.
+* **Alt Kenar Tutamaçları & Dar Başlık Düzeni:**
+  * Normal pencere modunda `MainWebView` ve Pop-out HUD kenar boşluğu `4 px` (tam ekranda `0 px`) ve `ResizeBorderThickness="6"` yapılarak alt kenar ile köşe boyutlandırma tutamaçlarının WebView2 tarafından yutulması engellendi.
+  * Tek kartlık dar genişlikte (`≤ 390 px`) üst başlık kontrol düğmeleri kırpılmadan alt satıra sarılır ve `≤ 350 px` genişlikte alt durum çubuğunda durum/sürüm bilgisi korunarak yalnızca marka eki gizlenir.
+
+#### ✨ Öne Çıkan Özellikler (v1.5.0):
 * **CPU Kartı Standardizasyonu & Canlı En Yoğun Çekirdek (`%`):**
   * Tekrarlanan `CPU VCore` değeri CPU kartından kaldırıldı (anakart voltaj kartında kalmaya devam eder) ve **`Güç Tüketimi` (`W`)** GPU kartıyla simetrik biçimde sağ alt kutuya taşındı.
   * Frekans çubuğunun altında canlı **`En Yoğun Çekirdek` (`cpu_max_core_load` — `%`)** barı eklendi (tüm mantıksal/fiziksel çekirdek yüklerinin maksimumunu gösterir).
@@ -62,8 +70,16 @@ CPU kartının simetri ve metrik düzeni GPU kartıyla eşitlendi (**En Yoğun �
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.5.0 Release Notes:**  
-Standardizes the CPU card symmetrically with the GPU card (replacing duplicate `CPU VCore` and restoring **`Power Draw`** to the bottom-right tile while adding live **`Peak Core Load (%)`**), and introduces **Live System Tray Temperature Icon**, **Top 5 CPU/RAM Processes Modal**, **Game/App Auto-HUD & Polling Automation**, **One-Click Session Summary Copy**, **SMBIOS Physical RAM Capacity**, plus sparkline/D&D/localization fixes.
+**CorePulse v1.5.1 Release Notes:**  
+Fixes unconstrained shrinking below single-card width, bottom footer clipping, and lost bottom/edge resize handles caused by `WM_GETMINMAXINFO` omitting `ptMinTrackSize` and WebView2 overlapping the resize border; includes all `v1.5.0` features.
+
+#### 🔧 v1.5.1 Fixes:
+* **Win32 `WM_GETMINMAXINFO` Minimum Track Size & Zoom-Aware Bounds:**
+  * Preserves monitor work-area `Maximize` bounds while enforcing `ptMinTrackSize` in `HandleWmGetMinMaxInfo`.
+  * Dynamically ties `MinWidth`/`MinHeight` to `MainWebView.ZoomFactorChanged` (`360×440` DIP base at 100% zoom, scaling proportionally down to a `220×280` floor when zoomed out).
+* **Bottom Resize Handles & Narrow Header Wrapping:**
+  * Sets `MainWebView` and pop-out HUD `Margin` to `4` in Normal state (`0` when Maximized) with `ResizeBorderThickness="6"` so bottom and corner resize cursors always work reliably.
+  * Enables responsive wrapping in the `#app-header` control group at narrow single-card widths (`≤ 390 px`) and hides only the footer brand suffix below `350 px` so status and version controls stay visible.
 
 #### ✨ What's New in v1.5.0:
 * **CPU Card Symmetry & Live Peak Core Load (`%`):**
@@ -117,5 +133,5 @@ Standardizes the CPU card symmetrically with the GPU card (replacing duplicate `
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.5.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.5.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.5.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.5.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

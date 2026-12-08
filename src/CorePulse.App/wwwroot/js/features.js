@@ -1,4 +1,4 @@
-// ==================== COREPULSE v1.5.0 MODULAR FEATURES ====================
+// ==================== COREPULSE v1.5.1 MODULAR FEATURES ====================
 (function () {
   'use strict';
 
@@ -1034,7 +1034,7 @@
     };
 
     const lines = [
-      `## CorePulse v1.5.0 — ${isEn() ? 'Session Telemetry Summary' : 'Oturum Telemetri Özeti'}`,
+      `## CorePulse v1.5.1 — ${isEn() ? 'Session Telemetry Summary' : 'Oturum Telemetri Özeti'}`,
       `- **CPU:** ${val('hw_cpu_name')} | ${val('cpu_temp')} | ${val('cpu_usage')} | ${val('cpu_clock')} | ${val('cpu_power')} (Peak: ${pk('cpu_temp', '°C')} / ${pk('cpu_power', 'W')})`,
       `- **GPU:** ${val('hw_gpu_name')} | ${val('gpu_temp')} | ${val('gpu_usage')} | ${val('gpu_power')} (Peak: ${pk('gpu_temp', '°C')} / ${pk('gpu_power', 'W')})`,
       `- **RAM:** ${val('hw_ram_name')} | ${val('ram_used')} / ${val('ram_usage')} | ${val('ram_temp')}`,
@@ -1049,7 +1049,7 @@
   window.exportCorePulseProfile = function () {
     const payload = {
       schema: 'corepulse-profile-v1',
-      version: '1.5.0',
+      version: '1.5.1',
       exportedAt: new Date().toISOString(),
       language: window.currentLang || 'tr',
       standardLayout: localStorage.getItem('corepulse_std_layout_v7') || null,

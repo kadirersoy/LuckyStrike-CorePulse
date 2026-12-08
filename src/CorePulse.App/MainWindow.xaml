@@ -4,19 +4,19 @@
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="CorePulse" 
         Height="900" Width="1440"
-        MinHeight="450" MinWidth="340"
+        MinHeight="440" MinWidth="360"
         WindowStartupLocation="CenterScreen"
         Background="#080C14"
         WindowStyle="None"
         AllowsTransparency="False">
 
     <WindowChrome.WindowChrome>
-        <WindowChrome GlassFrameThickness="0" CornerRadius="0" CaptionHeight="0" ResizeBorderThickness="8" UseAeroCaptionButtons="False" />
+        <WindowChrome GlassFrameThickness="0" CornerRadius="0" CaptionHeight="0" ResizeBorderThickness="6" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
     <Border x:Name="RootBorder" Background="#080C14" BorderBrush="#1E293B" BorderThickness="1">
         <Grid Background="#080C14">
-            <wv2:WebView2 x:Name="MainWebView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2" />
+            <wv2:WebView2 x:Name="MainWebView" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="4" />
         </Grid>
     </Border>
 </Window>
