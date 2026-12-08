@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/kadirersoy/LuckyStrike-CorePulse?color=00f2fe&style=flat-square)](https://github.com/kadirersoy/LuckyStrike-CorePulse/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-blue?style=flat-square)](https://github.com/kadirersoy/LuckyStrike-CorePulse)
 [![Framework](https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square)](https://dotnet.microsoft.com/)
-[![UI](https://img.shields.io/badge/UI-WebView2%20%2B%20TailwindCSS-38bdf8?style=flat-square)](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+[![UI](https://img.shields.io/badge/UI-Pure_WPF_(100%25_Offline)-38bdf8?style=flat-square)](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
 ---
@@ -70,8 +70,8 @@ You can download the latest release from the official **[GitHub Releases](https:
 
 | Paket / Package | Dosya / File | Açıklama / Description |
 | :--- | :--- | :--- |
-| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v1.5.1_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
-| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v1.5.1_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
+| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v2.0.0_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
+| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v2.0.0_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
 
 > [!TIP]
 > 🇹🇷 **Yönetici Yetkisi:** Anakart üzerindeki fan devirleri (RPM), pompa hızı ve VRM/Hotspot sıcaklıkları gibi donanım düzeyindeki (Ring 0) sensörlerin okunabilmesi için uygulamanın **Yönetici Olarak Çalıştır** (Run as Administrator) yetkisiyle açılması önerilir.  

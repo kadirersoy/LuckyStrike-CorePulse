@@ -1,13 +1,25 @@
-# ⚡ CorePulse v1.5.1 - Zoom-Aware Minimum Window Size & Resize Border Fix / Yakınlaştırmaya Duyarlı Alt Boyut Sınırı & Kenar Boyutlandırma Düzeltmesi
+# ⚡ CorePulse v2.0.0 - Pure Native WPF Architecture (Zero Chromium / 100% Offline), Time-Based History & Rolling Logger / Saf WPF Mimarisi (%100 Çevrimdışı), Zaman Bazlı Geçmiş & Döngüsel Hata Logu
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.5.1 Sürüm Notları:**  
-Pencere küçültülürken tek kart genişliğinin altına düşme, alt durum çubuğunun (`#app-footer`) kesilmesi ve WebView2 çocuk penceresinin alt/kenar yeniden boyutlandırma tutamaçlarını yutması sorunu çözüldü; `v1.5.0` ile gelen tüm özellikleri içerir.
+**CorePulse v2.0.0 Sürüm Notları:**  
+Arayüz katmanı tamamen **Saf C# + WPF** mimarisine taşındı: **WebView2 / Chromium alt süreçleri ve CDN bağımlılıkları tamamen kaldırıldı**. Uygulama artık tek süreç olarak **%100 çevrimdışı** çalışır, gizli/arka plan modunda neredeyse sıfır CPU kullanır ve RAM tüketimini dramatik biçimde düşürür; ayrıca **1–120 dk ayarlanabilir tarihsel veri penceresi**, **2 MB × 2 döngüsel hata logu** ve I/O optimizasyonları eklendi.
 
-#### 🔧 v1.5.1 Düzeltmeleri:
+#### 🚀 v2.0.0 Mimari & Performans Yenilikleri:
+* **Saf C# + WPF (Sıfır Chromium / %100 Offline):**
+  * `Microsoft.Web.WebView2`, CDN Tailwind ve harici yazı tipi istekleri kaldırıldı; tüm ana panel, özel HUD pencereleri, grafik modalı, süreç listesi ve ayarlar native WPF kontrolleriyle sıfırdan oluşturuldu.
+  * Tek süreçli düşük bellek ayak izi, kesintisiz `Ctrl / Alt + Scroll` çerçeve içi zoom (`%55–%150`, `Ctrl+0` sıfırlama) ve WebView2 HWND çakışması olmadan pürüzsüz kenar boyutlandırma (`360×440` taban × zoom).
+* **Zaman Bazlı Tarihsel Veri Penceresi (`1–120 dk`, Varsayılan `5 dk`):**
+  * Büyük grafik modalı, Ayarlar ve tepsi menüsünden `1 / 5 / 15 / 30 / 60 dk` veya özel (`1–120 dk`) saklama süresi seçilebilir; süresi dolan örnekler RAM'den otomatik budanır.
+  * Büyük grafiklerde Min-Max bucket downsampling (maks. `260` çizim noktası) sayesinde `120 dk` veri bile gecikmesiz çizilir.
+* **Döngüsel Hata Loglama (`RollingFileLogger` — 2 MB × 2):**
+  * Tüm yakalanmamış WPF/Task istisnaları ve sensör uyarıları kurulum dizinindeki `logs\corepulse.log` (yazma izni yoksa `%LocalAppData%\CorePulse\logs\`) dosyasına yazılır; **2 MB** sınırında `corepulse.log.1` olarak döndürülür (maks. **4 MB**) ve 60 sn içinde tekrarlanan hatalar tek satırda gruplanır.
+* **Çalışma Zamanı Optimizasyonları:**
+  * Pencere tepsiye gizliyken (ve açık Pop-out HUD yoksa) UI boyaması tamamen atlanır; `DriveInfo.GetDrives()` 10 sn önbelleklenir; `TelemetryCsvLogger` 10 örnek / 5 sn tamponlu flush + **50 MB** oto-bölme kullanır; kart slotları dirty-check ile yalnızca değer/renk değişince güncellenir.
+
+#### 🔧 Önceki Sürüm Düzeltmeleri (v1.5.1):
 * **Win32 `WM_GETMINMAXINFO` Alt Boyut Sınırı (`ptMinTrackSize`) & Zoom Duyarlılığı:**
   * Dikey ve çoklu monitör ekran kaplama (`Maximize`) desteğini bozmadan `ptMinTrackSize` Win32 değerleri eklendi.
   * `MainWebView.ZoomFactorChanged` olayına bağlanan dinamik ölçekleme sayesinde pencere minimum boyutu `100%` ölçekte tek kart sığacak şekilde **`360×440`** olarak korunur; sayfa içeriği zoom ile küçültüldüğünde alt limit de orantılı biçimde (`220×280` tabanına kadar) uyarlanır.
@@ -70,10 +82,22 @@ Pencere küçültülürken tek kart genişliğinin altına düşme, alt durum ç
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.5.1 Release Notes:**  
-Fixes unconstrained shrinking below single-card width, bottom footer clipping, and lost bottom/edge resize handles caused by `WM_GETMINMAXINFO` omitting `ptMinTrackSize` and WebView2 overlapping the resize border; includes all `v1.5.0` features.
+**CorePulse v2.0.0 Release Notes:**  
+Rebuilt the entire frontend layer in **Pure C# + WPF** — completely removing **WebView2 / Chromium child processes and external CDN dependencies**. CorePulse now runs 100% offline in a single lightweight native process, plus introduces **configurable time-based history (`1–120 min`, default `5 min`)**, a **2 MB × 2 rolling error logger**, and comprehensive CPU/RAM/disk optimizations.
 
-#### 🔧 v1.5.1 Fixes:
+#### 🚀 v2.0.0 Architecture & Performance Highlights:
+* **Pure C# + WPF (Zero Chromium / 100% Offline):**
+  * Removed `Microsoft.Web.WebView2` and all CDN/font requests; rebuilt the main dashboard, custom HUD overlays, expandable chart modal, top-processes viewer, and settings modal using lightweight frozen-brush WPF controls.
+  * Delivers smooth `Ctrl / Alt + Scroll` in-frame zooming (`55%–150%`, `Ctrl+0` reset), dirty-checked updates, and native Win32 resize borders without child-HWND airspace clipping.
+* **Configurable Time-Based History Window (`1–120 min`, Default `5 min`):**
+  * Select `1 / 5 / 15 / 30 / 60 min` or custom (`1–120 min`) directly inside the chart modal, Settings, or system tray menu; expired points are automatically pruned from RAM.
+  * Employs Min-Max bucket downsampling (capped at `260` points) so even `120 min` series render effortlessly while keeping exact Min/Avg/Max stats.
+* **Rolling Error Logger (`RollingFileLogger` — 2 MB × 2):**
+  * Captures unhandled UI/AppDomain/Task exceptions and warnings into `<InstallDir>\logs\corepulse.log` (automatically falling back to `%LocalAppData%\CorePulse\logs\` when read-only), rotating at `2 MB` (total ≤ `4 MB`) with 60s deduplication.
+* **Runtime I/O & CPU Optimizations:**
+  * Skips UI card redraws completely while minimized to tray with no open HUDs; caches `DriveInfo.GetDrives()` with a 10s TTL; buffers `TelemetryCsvLogger` flushes (10 samples / 5s) with `50 MB` automatic part rollover.
+
+#### 🔧 Previous Fixes (v1.5.1):
 * **Win32 `WM_GETMINMAXINFO` Minimum Track Size & Zoom-Aware Bounds:**
   * Preserves monitor work-area `Maximize` bounds while enforcing `ptMinTrackSize` in `HandleWmGetMinMaxInfo`.
   * Dynamically ties `MinWidth`/`MinHeight` to `MainWebView.ZoomFactorChanged` (`360×440` DIP base at 100% zoom, scaling proportionally down to a `220×280` floor when zoomed out).
@@ -133,5 +157,5 @@ Fixes unconstrained shrinking below single-card width, bottom footer clipping, a
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.5.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.5.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v2.0.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v2.0.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

@@ -25,7 +25,8 @@ public partial class App : Application
 
         DispatcherUnhandledException += (_, args) =>
         {
-            MessageBox.Show($"CorePulse Çalışma Hatası: {args.Exception.Message}\n\nDetay:\n{args.Exception.StackTrace}", "CorePulse Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
+            RollingFileLogger.Error("UI DispatcherUnhandledException", args.Exception);
+            MessageBox.Show($"CorePulse Çalışma Hatası: {args.Exception.Message}\n\nLog: {RollingFileLogger.Instance.LogFilePath}", "CorePulse Hatası", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
 
@@ -33,8 +34,15 @@ public partial class App : Application
         {
             if (args.ExceptionObject is Exception ex)
             {
-                MessageBox.Show($"Kritik Hata: {ex.Message}\n\n{ex.StackTrace}", "CorePulse Kritik Hata", MessageBoxButton.OK, MessageBoxImage.Error);
+                RollingFileLogger.Error("AppDomain UnhandledException", ex);
+                MessageBox.Show($"Kritik Hata: {ex.Message}\n\nLog: {RollingFileLogger.Instance.LogFilePath}", "CorePulse Kritik Hata", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        };
+
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            RollingFileLogger.Error("TaskScheduler UnobservedTaskException", args.Exception);
+            args.SetObserved();
         };
 
         bool startInTray = e.Args.Any(a =>
@@ -156,6 +164,7 @@ public partial class App : Application
     {
         try
         {
+            RollingFileLogger.Instance.FlushSuppressed();
             _shutdownSignal?.Set();
             _activateEvent?.Dispose();
             _shutdownSignal?.Dispose();

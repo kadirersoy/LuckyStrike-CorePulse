@@ -10,6 +10,16 @@ using Microsoft.Win32;
 
 namespace CorePulse.Core.Services;
 
+public readonly record struct HistorySample(long TimestampUtcMs, float Value);
+
+public sealed record HistorySeriesStats(
+    List<HistorySample> Points,
+    int TotalSamples,
+    float Min,
+    float Avg,
+    float Max,
+    float Current);
+
 public class LiveHardwareMonitor : IDisposable
 {
     // ==================== WIN32 MEMORY, CPU, CACHE & WLAN APIs ====================
@@ -183,14 +193,19 @@ public class LiveHardwareMonitor : IDisposable
     // ==================== STATE VARIABLES ====================
     private const int LhmQueryTimeoutMs = 2500;
     private const int PingTimeoutMs = 1000;
-    private const int MaxHistoryPoints = 300;
+    private const int MaxHistorySafetyCeiling = 15000;
     private const int MaxTimeoutGraceTicks = 2;
 
     private readonly Computer _computer;
     private readonly System.Timers.Timer _timer;
     private readonly object _lhmLock = new();
     private readonly object _historyLock = new();
-    private readonly Dictionary<string, Queue<float>> _history = new();
+    private readonly Dictionary<string, Queue<HistorySample>> _history = new();
+    private int _historyRetentionMinutes = 5;
+
+    private static readonly object DriveCacheLock = new();
+    private static DateTime _lastDriveScanUtc = DateTime.MinValue;
+    private static List<(string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)> _cachedDrives = new();
 
     private LhmSnapshot? _lastGoodLhmSnapshot;
     private int _consecutiveLhmTimeouts;
@@ -383,6 +398,36 @@ public class LiveHardwareMonitor : IDisposable
         CollectAndBroadcast();
     }
 
+    public int HistoryRetentionMinutes
+    {
+        get
+        {
+            lock (_historyLock) return _historyRetentionMinutes;
+        }
+    }
+
+    public void SetHistoryRetentionMinutes(int minutes)
+    {
+        int clamped = ConfigService.NormalizeHistoryRetentionMinutes(minutes);
+        long cutoffMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - clamped * 60_000L;
+        lock (_historyLock)
+        {
+            _historyRetentionMinutes = clamped;
+            foreach (var queue in _history.Values)
+            {
+                TrimQueueLocked(queue, cutoffMs);
+            }
+        }
+    }
+
+    public void ClearHistory()
+    {
+        lock (_historyLock)
+        {
+            _history.Clear();
+        }
+    }
+
     public Dictionary<string, List<float>> GetHistorySnapshot()
     {
         lock (_historyLock)
@@ -390,25 +435,122 @@ public class LiveHardwareMonitor : IDisposable
             var copy = new Dictionary<string, List<float>>(_history.Count);
             foreach (var kv in _history)
             {
-                copy[kv.Key] = new List<float>(kv.Value);
+                copy[kv.Key] = kv.Value.Select(s => s.Value).ToList();
             }
             return copy;
+        }
+    }
+
+    public List<float> GetRecentValues(string key, int maxCount = 60)
+    {
+        lock (_historyLock)
+        {
+            if (!_history.TryGetValue(key, out var queue) || queue.Count == 0)
+                return new List<float>(0);
+
+            int skip = Math.Max(0, queue.Count - maxCount);
+            return queue.Skip(skip).Select(s => s.Value).ToList();
+        }
+    }
+
+    public HistorySeriesStats GetHistorySeries(string key, int maxDrawPoints = 240)
+    {
+        HistorySample[] raw;
+        lock (_historyLock)
+        {
+            if (!_history.TryGetValue(key, out var queue) || queue.Count == 0)
+            {
+                return new HistorySeriesStats(new List<HistorySample>(), 0, 0, 0, 0, 0);
+            }
+
+            long cutoffMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - _historyRetentionMinutes * 60_000L;
+            TrimQueueLocked(queue, cutoffMs);
+            raw = queue.ToArray();
+        }
+
+        if (raw.Length == 0)
+            return new HistorySeriesStats(new List<HistorySample>(), 0, 0, 0, 0, 0);
+
+        float min = float.MaxValue;
+        float max = float.MinValue;
+        double sum = 0;
+        for (int i = 0; i < raw.Length; i++)
+        {
+            float v = raw[i].Value;
+            if (v < min) min = v;
+            if (v > max) max = v;
+            sum += v;
+        }
+        float avg = (float)(sum / raw.Length);
+        float cur = raw[^1].Value;
+
+        if (raw.Length <= maxDrawPoints || maxDrawPoints < 4)
+        {
+            return new HistorySeriesStats(new List<HistorySample>(raw), raw.Length, min, avg, max, cur);
+        }
+
+        // Min-Max bucket downsampling: her aralıktaki tepe ve çukuru kaybetmeden en fazla maxDrawPoints nokta üretir
+        int buckets = Math.Max(2, maxDrawPoints / 2);
+        var sampled = new List<HistorySample>(buckets * 2);
+        double step = (double)raw.Length / buckets;
+
+        for (int b = 0; b < buckets; b++)
+        {
+            int start = (int)(b * step);
+            int end = Math.Min(raw.Length, (int)((b + 1) * step));
+            if (start >= end) continue;
+
+            HistorySample sMin = raw[start];
+            HistorySample sMax = raw[start];
+            int iMin = start, iMax = start;
+            for (int j = start + 1; j < end; j++)
+            {
+                if (raw[j].Value < sMin.Value) { sMin = raw[j]; iMin = j; }
+                if (raw[j].Value > sMax.Value) { sMax = raw[j]; iMax = j; }
+            }
+
+            if (iMin <= iMax)
+            {
+                sampled.Add(sMin);
+                if (iMax != iMin) sampled.Add(sMax);
+            }
+            else
+            {
+                sampled.Add(sMax);
+                sampled.Add(sMin);
+            }
+        }
+
+        if (sampled.Count == 0 || sampled[^1].TimestampUtcMs != raw[^1].TimestampUtcMs)
+        {
+            sampled.Add(raw[^1]);
+        }
+
+        return new HistorySeriesStats(sampled, raw.Length, min, avg, max, cur);
+    }
+
+    private static void TrimQueueLocked(Queue<HistorySample> queue, long cutoffMs)
+    {
+        while (queue.Count > MaxHistorySafetyCeiling || (queue.Count > 0 && queue.Peek().TimestampUtcMs < cutoffMs))
+        {
+            queue.Dequeue();
         }
     }
 
     private void RecordHistoryPoint(string key, float value)
     {
         if (float.IsNaN(value) || float.IsInfinity(value)) return;
+        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         lock (_historyLock)
         {
+            long cutoffMs = nowMs - _historyRetentionMinutes * 60_000L;
             if (!_history.TryGetValue(key, out var queue))
             {
-                queue = new Queue<float>(MaxHistoryPoints);
+                queue = new Queue<HistorySample>(320);
                 _history[key] = queue;
             }
-            if (queue.Count >= MaxHistoryPoints)
-                queue.Dequeue();
-            queue.Enqueue(value);
+            queue.Enqueue(new HistorySample(nowMs, value));
+            TrimQueueLocked(queue, cutoffMs);
         }
     }
 
@@ -1259,6 +1401,7 @@ public class LiveHardwareMonitor : IDisposable
             if (pGpu != null && pGpu.Usage >= 0) RecordHistoryPoint("gpu_usage", pGpu.Usage);
             if (pGpu != null && pGpu.Power > 0) RecordHistoryPoint("gpu_power", pGpu.Power);
             if (iGpu != null && iGpu.Usage >= 0) RecordHistoryPoint("igpu_usage", iGpu.Usage);
+            if (ramTemp > 0) RecordHistoryPoint("ram_temp", ramTemp);
             if (ramLoad >= 0) RecordHistoryPoint("ram_usage", Math.Clamp(ramLoad, 0f, 100f));
             if (ramUsedGb >= 0) RecordHistoryPoint("ram_used", ramUsedGb);
             RecordHistoryPoint("eth_down", netInfo.EthDownMb);
@@ -2186,6 +2329,14 @@ public class LiveHardwareMonitor : IDisposable
 
     private static List<(string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)> GetRealDrives()
     {
+        lock (DriveCacheLock)
+        {
+            if (_cachedDrives.Count > 0 && (DateTime.UtcNow - _lastDriveScanUtc).TotalSeconds < 10)
+            {
+                return _cachedDrives;
+            }
+        }
+
         var all = new List<(string Root, float TotalGb, float FreeGb, float UsagePct, int DeviceNumber, string ModelName)>();
         try
         {
@@ -2203,7 +2354,14 @@ public class LiveHardwareMonitor : IDisposable
         catch { }
 
         if (all.Count <= 1)
+        {
+            lock (DriveCacheLock)
+            {
+                _cachedDrives = all;
+                _lastDriveScanUtc = DateTime.UtcNow;
+            }
             return all;
+        }
 
         var ordered = all
             .OrderByDescending(x => x.Root.StartsWith("C", StringComparison.OrdinalIgnoreCase))
@@ -2230,6 +2388,11 @@ public class LiveHardwareMonitor : IDisposable
             result.Add(ordered[1]);
         }
 
+        lock (DriveCacheLock)
+        {
+            _cachedDrives = result;
+            _lastDriveScanUtc = DateTime.UtcNow;
+        }
         return result;
     }
 

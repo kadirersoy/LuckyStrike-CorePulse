@@ -10,8 +10,21 @@ namespace CorePulse.Core.Services;
 /// </summary>
 public sealed class TelemetryCsvLogger : IDisposable
 {
+    private const long MaxFileBytes = 50L * 1024 * 1024; // 50 MB otomatik bölme eşiği
+    private const int FlushSampleBatch = 10;
+    private static readonly TimeSpan FlushMaxInterval = TimeSpan.FromSeconds(5);
+
+    private const string HeaderLine =
+        "Timestamp,CPU_Temp_C,CPU_Usage_Pct,CPU_Clock_MHz,CPU_Power_W,CPU_VCore_V," +
+        "GPU_Temp_C,GPU_Usage_Pct,GPU_Clock_MHz,GPU_Power_W,GPU_Hotspot_C," +
+        "RAM_Temp_C,RAM_Usage_Pct,RAM_Used_GB,LAN_Down_MBs,LAN_Up_MBs,Ping_ms";
+
     private readonly object _lock = new();
     private StreamWriter? _writer;
+    private string? _baseFilePath;
+    private int _partIndex = 1;
+    private int _unflushedSamples;
+    private DateTime _lastFlushUtc = DateTime.UtcNow;
     private bool _disposed;
 
     public bool IsRecording { get; private set; }
@@ -28,22 +41,28 @@ public sealed class TelemetryCsvLogger : IDisposable
         {
             StopInternal();
 
-            string? dir = Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrWhiteSpace(dir))
-                Directory.CreateDirectory(dir);
+            _baseFilePath = filePath;
+            _partIndex = 1;
+            OpenWriterLocked(filePath);
 
-            var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
-            _writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-            _writer.WriteLine(
-                "Timestamp,CPU_Temp_C,CPU_Usage_Pct,CPU_Clock_MHz,CPU_Power_W,CPU_VCore_V," +
-                "GPU_Temp_C,GPU_Usage_Pct,GPU_Clock_MHz,GPU_Power_W,GPU_Hotspot_C," +
-                "RAM_Temp_C,RAM_Usage_Pct,RAM_Used_GB,LAN_Down_MBs,LAN_Up_MBs,Ping_ms");
-            _writer.Flush();
-
-            CurrentFilePath = filePath;
             SampleCount = 0;
             IsRecording = true;
         }
+    }
+
+    private void OpenWriterLocked(string path)
+    {
+        string? dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+
+        var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+        _writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        _writer.WriteLine(HeaderLine);
+        _writer.Flush();
+        _unflushedSamples = 0;
+        _lastFlushUtc = DateTime.UtcNow;
+        CurrentFilePath = path;
     }
 
     public void WriteSample(Dictionary<string, SensorWebValue> telemetry)
@@ -86,8 +105,26 @@ public sealed class TelemetryCsvLogger : IDisposable
                 Val(telemetry, "eth_dns_ping"));
 
             _writer.WriteLine(line);
-            _writer.Flush();
             SampleCount++;
+            _unflushedSamples++;
+
+            DateTime now = DateTime.UtcNow;
+            if (_unflushedSamples >= FlushSampleBatch || (now - _lastFlushUtc) >= FlushMaxInterval)
+            {
+                _writer.Flush();
+                _unflushedSamples = 0;
+                _lastFlushUtc = now;
+
+                if (_baseFilePath != null && _writer.BaseStream.Length >= MaxFileBytes)
+                {
+                    try { _writer.Dispose(); } catch { }
+                    _partIndex++;
+                    string dir = Path.GetDirectoryName(_baseFilePath) ?? string.Empty;
+                    string stem = Path.GetFileNameWithoutExtension(_baseFilePath);
+                    string ext = Path.GetExtension(_baseFilePath);
+                    OpenWriterLocked(Path.Combine(dir, $"{stem}_part{_partIndex}{ext}"));
+                }
+            }
         }
     }
 
