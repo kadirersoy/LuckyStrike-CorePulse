@@ -103,7 +103,11 @@ public partial class MainWindow : Window
     private readonly ConfigService _configService = new();
     private readonly AutoStandbyCleanerService _autoStandbyCleaner = new();
     private readonly TelemetryCsvLogger _csvLogger = new();
+    private readonly ProcessMonitorService _processMonitor = new();
+    private readonly System.Timers.Timer _gameWatcherTimer;
+    private readonly HashSet<string> _activeGameDashboards = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Window> _clickThroughPopouts = new();
+    private int? _preGamePollingMs;
     private AppSettings _appSettings;
     private NativeTrayIcon? _trayIcon;
     private CoreWebView2Environment? _webViewEnv;
@@ -134,6 +138,10 @@ public partial class MainWindow : Window
         _autoStandbyCleaner.StandbyAutoPurged += OnAutoStandbyPurged;
         _autoStandbyCleaner.Configure(_appSettings.AutoStandbyCleanEnabled, _appSettings.AutoStandbyFreeThresholdPercent);
         WindowsStartupService.SyncWithSetting(_appSettings.StartWithWindows);
+
+        _gameWatcherTimer = new System.Timers.Timer(3000) { AutoReset = true };
+        _gameWatcherTimer.Elapsed += (_, _) => EvaluateGameHudRules();
+        SyncGameWatcherTimer();
 
         SourceInitialized += (_, _) =>
         {
@@ -174,7 +182,10 @@ public partial class MainWindow : Window
             _liveMonitor.TelemetryUpdated += OnTelemetryUpdated;
         }
 
-        bool shouldRun = IsVisible || _openPopoutCount > 0 || _appSettings.BackgroundTelemetryEnabled;
+        bool shouldRun = IsVisible ||
+                         _openPopoutCount > 0 ||
+                         _appSettings.BackgroundTelemetryEnabled ||
+                         !string.Equals(_appSettings.TrayIconMode, "logo", StringComparison.OrdinalIgnoreCase);
         if (shouldRun)
         {
             _liveMonitor.Start();
@@ -348,6 +359,141 @@ public partial class MainWindow : Window
 
         string label = normalized < 1000 ? $"{normalized} ms" : $"{normalized / 1000} {T("sn", "s")}";
         SendToastToWeb(T($"Yenileme hızı: {label} ✓", $"Polling rate: {label} ✓"));
+    }
+
+    private void SaveTrayIconModeSetting(string mode)
+    {
+        string normalized = ConfigService.NormalizeTrayIconMode(mode);
+        _appSettings = _configService.LoadSettings();
+        _appSettings.TrayIconMode = normalized;
+        _configService.SaveSettings(_appSettings);
+
+        Dispatcher.Invoke(() =>
+        {
+            if (normalized == "logo")
+            {
+                _trayIcon?.SetLogoMode();
+                _trayIcon?.UpdateTooltip(GetTrayTooltipText());
+            }
+            UpdateMonitorRunningState();
+        });
+        SendFooterMetaToWeb();
+
+        string label = normalized switch
+        {
+            "cpu_temp" => T("CPU Sıcaklık (°C)", "CPU Temp (°C)"),
+            "gpu_temp" => T("GPU Sıcaklık (°C)", "GPU Temp (°C)"),
+            _ => "Logo"
+        };
+        SendToastToWeb(T($"Tepsi ikonu: {label} ✓", $"Tray icon: {label} ✓"));
+    }
+
+    private void SaveGameHudRules(List<GameHudRule> rules)
+    {
+        _appSettings = _configService.LoadSettings();
+        _appSettings.GameHudRules = rules ?? new List<GameHudRule>();
+        _configService.SaveSettings(_appSettings);
+
+        SyncGameWatcherTimer();
+        SendFooterMetaToWeb();
+        SendToastToWeb(T("Oyun / uygulama HUD kuralları kaydedildi ✓", "Game / app HUD rules saved ✓"));
+    }
+
+    private void SyncGameWatcherTimer()
+    {
+        bool hasEnabled = _appSettings.GameHudRules != null && _appSettings.GameHudRules.Any(r => r.Enabled && !string.IsNullOrWhiteSpace(r.ProcessName));
+        if (hasEnabled && !_isExplicitExit)
+        {
+            if (!_gameWatcherTimer.Enabled) _gameWatcherTimer.Start();
+        }
+        else
+        {
+            if (_gameWatcherTimer.Enabled) _gameWatcherTimer.Stop();
+            RestorePreGamePollingIfNeeded();
+        }
+    }
+
+    private void RestorePreGamePollingIfNeeded()
+    {
+        if (_preGamePollingMs.HasValue)
+        {
+            _liveMonitor.SetPollingInterval(_preGamePollingMs.Value);
+            _preGamePollingMs = null;
+        }
+    }
+
+    private void EvaluateGameHudRules()
+    {
+        if (_isExplicitExit || !_isWebViewReady) return;
+        var rules = _appSettings.GameHudRules?.Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.ProcessName) && !string.IsNullOrWhiteSpace(r.DashboardId)).ToList();
+        if (rules == null || rules.Count == 0) return;
+
+        var runningNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var p in Process.GetProcesses())
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(p.ProcessName))
+                        runningNames.Add(p.ProcessName);
+                }
+                catch { }
+                finally { try { p.Dispose(); } catch { } }
+            }
+        }
+        catch { return; }
+
+        var matchedDashboards = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int? targetBoostMs = null;
+
+        foreach (var rule in rules)
+        {
+            string cleanProc = rule.ProcessName.Trim();
+            if (cleanProc.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                cleanProc = cleanProc[..^4];
+
+            if (runningNames.Contains(cleanProc))
+            {
+                matchedDashboards.Add(rule.DashboardId);
+                int boost = ConfigService.NormalizePollingInterval(rule.BoostPollingMs);
+                if (!targetBoostMs.HasValue || boost < targetBoostMs.Value)
+                    targetBoostMs = boost;
+            }
+        }
+
+        if (matchedDashboards.Count > 0 && targetBoostMs.HasValue)
+        {
+            if (!_preGamePollingMs.HasValue)
+                _preGamePollingMs = _liveMonitor.PollingIntervalMs;
+            if (_liveMonitor.PollingIntervalMs != targetBoostMs.Value)
+                _liveMonitor.SetPollingInterval(targetBoostMs.Value);
+        }
+        else
+        {
+            RestorePreGamePollingIfNeeded();
+        }
+
+        var toOpen = matchedDashboards.Except(_activeGameDashboards).ToList();
+        var toClose = _activeGameDashboards.Except(matchedDashboards).ToList();
+
+        if (toOpen.Count == 0 && toClose.Count == 0) return;
+
+        _activeGameDashboards.Clear();
+        foreach (var d in matchedDashboards) _activeGameDashboards.Add(d);
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_isExplicitExit || MainWebView?.CoreWebView2 == null) return;
+            foreach (var d in toOpen)
+            {
+                MainWebView.CoreWebView2.ExecuteScriptAsync($"if(window.triggerAutoGameHud) window.triggerAutoGameHud({JsonSerializer.Serialize(d)}, true);");
+            }
+            foreach (var d in toClose)
+            {
+                MainWebView.CoreWebView2.ExecuteScriptAsync($"if(window.triggerAutoGameHud) window.triggerAutoGameHud({JsonSerializer.Serialize(d)}, false);");
+            }
+        });
     }
 
     private void SaveLanguageSetting(string lang)
@@ -615,9 +761,31 @@ public partial class MainWindow : Window
             menu.Items.Add(itemRam);
             menu.Items.Add(itemAutoToggle);
             menu.Items.Add(itemThresholdMenu);
+            string curTrayMode = _appSettings.TrayIconMode ?? "logo";
+            var itemTrayModeMenu = new MenuItem { Header = T("🌡️ Tepsi İkonu", "🌡️ Tray Icon") };
+            var trayModes = new (string Mode, string Label)[]
+            {
+                ("logo", T("CorePulse Logo", "CorePulse Logo")),
+                ("cpu_temp", T("Canlı CPU Sıcaklık (°C)", "Live CPU Temp (°C)")),
+                ("gpu_temp", T("Canlı GPU Sıcaklık (°C)", "Live GPU Temp (°C)"))
+            };
+            foreach (var (mKey, mLabel) in trayModes)
+            {
+                string selectedMode = mKey;
+                var mItem = new MenuItem
+                {
+                    Header = mLabel,
+                    IsCheckable = true,
+                    IsChecked = string.Equals(curTrayMode, selectedMode, StringComparison.OrdinalIgnoreCase)
+                };
+                mItem.Click += (_, _) => SaveTrayIconModeSetting(selectedMode);
+                itemTrayModeMenu.Items.Add(mItem);
+            }
+
             menu.Items.Add(new Separator());
             menu.Items.Add(itemBgTelemetry);
             menu.Items.Add(itemPollingMenu);
+            menu.Items.Add(itemTrayModeMenu);
             menu.Items.Add(itemStartWithWindows);
             menu.Items.Add(new Separator());
             menu.Items.Add(itemExit);
@@ -941,6 +1109,7 @@ public partial class MainWindow : Window
         _isExplicitExit = true;
         try { _thresholdDialog?.Close(); } catch { }
         try { _updateDialog?.Close(); } catch { }
+        try { _gameWatcherTimer.Stop(); _gameWatcherTimer.Dispose(); } catch { }
         _csvLogger.Dispose();
         _autoStandbyCleaner.Dispose();
         _trayIcon?.Dispose();
@@ -961,7 +1130,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 4, 1, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 5, 0, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SendFooterMetaToWeb();
         }
@@ -976,7 +1145,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 4, 1, 0);
+        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 5, 0, 0);
         string currentVerText = $"v{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
         bool isMsi = UpdateService.IsMsiInstalled();
 
@@ -1682,7 +1851,15 @@ public partial class MainWindow : Window
                 });
             };
 
+            bool autoPin = e.Uri != null && e.Uri.Contains("autopin", StringComparison.OrdinalIgnoreCase);
+
             popWin.Show();
+            if (autoPin)
+            {
+                popWin.Topmost = true;
+                RefreshPinStyle();
+                SetWindowOverlayAppearance(popWin, 0.85);
+            }
             UpdateMonitorRunningState();
 
             await popWebView.EnsureCoreWebView2Async(_webViewEnv);
@@ -1787,6 +1964,51 @@ public partial class MainWindow : Window
                         break;
                     case "unlockClickThroughHuds":
                         Dispatcher.Invoke(UnlockAllClickThroughPopouts);
+                        break;
+                    case "setTrayIconMode":
+                        if (root.TryGetProperty("mode", out var trayModeProp))
+                        {
+                            string tMode = trayModeProp.GetString() ?? "logo";
+                            Dispatcher.Invoke(() => SaveTrayIconModeSetting(tMode));
+                        }
+                        break;
+                    case "saveGameHudRules":
+                        if (root.TryGetProperty("rules", out var rulesProp))
+                        {
+                            try
+                            {
+                                var parsedRules = JsonSerializer.Deserialize<List<GameHudRule>>(rulesProp.GetRawText(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new List<GameHudRule>();
+                                Dispatcher.Invoke(() => SaveGameHudRules(parsedRules));
+                            }
+                            catch { }
+                        }
+                        break;
+                    case "getTopProcesses":
+                        _ = Task.Run(() =>
+                        {
+                            var snap = _processMonitor.GetTopProcesses(5);
+                            var snapJson = JsonSerializer.Serialize(snap);
+                            Dispatcher.BeginInvoke(() =>
+                            {
+                                if (_isWebViewReady && MainWebView?.CoreWebView2 != null)
+                                    MainWebView.CoreWebView2.ExecuteScriptAsync($"if(window.renderTopProcessesData) window.renderTopProcessesData({snapJson});");
+                            });
+                        });
+                        break;
+                    case "copyToClipboard":
+                        if (root.TryGetProperty("text", out var clipProp))
+                        {
+                            string clipText = clipProp.GetString() ?? "";
+                            Dispatcher.Invoke(() =>
+                            {
+                                try
+                                {
+                                    System.Windows.Clipboard.SetText(clipText);
+                                    SendToastToWeb(T("Oturum özeti panoya kopyalandı ✓", "Session summary copied to clipboard ✓"));
+                                }
+                                catch { }
+                            });
+                        }
                         break;
                     case "ready":
                         _isWebViewReady = true;
@@ -1935,7 +2157,7 @@ public partial class MainWindow : Window
                 return;
 
             var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.4.1";
+            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.5.0";
 
             string updateStatus = "unknown";
             string latestVerText = verText;
@@ -1958,7 +2180,9 @@ public partial class MainWindow : Window
                 pollingIntervalMs = _appSettings.PollingIntervalMs,
                 isCsvRecording = _csvLogger.IsRecording,
                 csvSampleCount = _csvLogger.SampleCount,
-                clickThroughCount = _clickThroughPopouts.Count
+                clickThroughCount = _clickThroughPopouts.Count,
+                trayIconMode = _appSettings.TrayIconMode,
+                gameHudRules = _appSettings.GameHudRules
             });
             MainWebView.CoreWebView2.ExecuteScriptAsync($"if(window.updateFooterMeta) window.updateFooterMeta({payload});");
         });
@@ -2055,6 +2279,24 @@ public partial class MainWindow : Window
                     SendFooterMetaToWeb();
             }
 
+            string trayMode = _appSettings.TrayIconMode ?? "logo";
+            if (!string.Equals(trayMode, "logo", StringComparison.OrdinalIgnoreCase) && _trayIcon != null)
+            {
+                string key = string.Equals(trayMode, "gpu_temp", StringComparison.OrdinalIgnoreCase) ? "gpu_temp" : "cpu_temp";
+                string label = key == "gpu_temp" ? "GPU" : "CPU";
+                int? tempInt = null;
+                if (telemetry.TryGetValue(key, out var tv) &&
+                    double.TryParse(tv.Value?.Replace(',', '.'), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double parsedTemp))
+                {
+                    tempInt = (int)Math.Round(parsedTemp);
+                }
+                Dispatcher.BeginInvoke(() =>
+                {
+                    _trayIcon?.UpdateDynamicNumberIcon(tempInt);
+                    _trayIcon?.UpdateTooltip(tempInt.HasValue ? $"CorePulse • {label}: {tempInt}°C" : $"CorePulse • {label}: —");
+                });
+            }
+
             var json = JsonSerializer.Serialize(telemetry);
 
             Dispatcher.BeginInvoke(() =>
@@ -2088,6 +2330,7 @@ public partial class MainWindow : Window
         }
         else
         {
+            try { _gameWatcherTimer.Stop(); _gameWatcherTimer.Dispose(); } catch { }
             _csvLogger.Dispose();
             _autoStandbyCleaner.Dispose();
             _trayIcon?.Dispose();

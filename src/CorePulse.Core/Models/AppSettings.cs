@@ -12,6 +12,14 @@ public class SensorConfigEntry
     public int SortOrder { get; set; }
 }
 
+public class GameHudRule
+{
+    public string ProcessName { get; set; } = string.Empty;
+    public string DashboardId { get; set; } = string.Empty;
+    public int BoostPollingMs { get; set; } = 500;
+    public bool Enabled { get; set; } = true;
+}
+
 public class AppSettings
 {
     public bool IsFirstRun { get; set; } = true;
@@ -23,5 +31,7 @@ public class AppSettings
     public bool StartWithWindows { get; set; } = true;
     public bool BackgroundTelemetryEnabled { get; set; } = false;
     public string Language { get; set; } = "tr";
+    public string TrayIconMode { get; set; } = "logo";
+    public List<GameHudRule> GameHudRules { get; set; } = new();
     public List<SensorConfigEntry> SensorConfigs { get; set; } = new();
 }

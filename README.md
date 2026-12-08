@@ -70,8 +70,8 @@ You can download the latest release from the official **[GitHub Releases](https:
 
 | Paket / Package | Dosya / File | Açıklama / Description |
 | :--- | :--- | :--- |
-| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v1.4.1_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
-| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v1.4.1_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
+| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v1.5.0_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
+| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v1.5.0_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
 
 > [!TIP]
 > 🇹🇷 **Yönetici Yetkisi:** Anakart üzerindeki fan devirleri (RPM), pompa hızı ve VRM/Hotspot sıcaklıkları gibi donanım düzeyindeki (Ring 0) sensörlerin okunabilmesi için uygulamanın **Yönetici Olarak Çalıştır** (Run as Administrator) yetkisiyle açılması önerilir.  

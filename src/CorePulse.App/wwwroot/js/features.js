@@ -1,4 +1,4 @@
-// ==================== COREPULSE v1.4.0 MODULAR FEATURES ====================
+// ==================== COREPULSE v1.5.0 MODULAR FEATURES ====================
 (function () {
   'use strict';
 
@@ -20,13 +20,15 @@
     pollingIntervalMs: 1000,
     isCsvRecording: false,
     csvSampleCount: 0,
-    clickThroughCount: 0
+    clickThroughCount: 0,
+    trayIconMode: 'logo',
+    gameHudRules: []
   };
 
   // ==================== 1. SESSION PEAK / MIN / MAX TRACKER ====================
   const TRACKED_PEAKS = {};
   const PEAK_KEYS = [
-    'cpu_temp', 'cpu_usage', 'cpu_power',
+    'cpu_temp', 'cpu_usage', 'cpu_max_core_load', 'cpu_power',
     'gpu_temp', 'gpu_usage', 'gpu_power',
     'igpu_temp', 'igpu_usage',
     'ram_temp', 'ram_usage', 'ram_used',
@@ -87,8 +89,10 @@
     const svg = document.getElementById(svgId);
     if (!svg || !svg.parentElement) return;
     let badge = svg.parentElement.querySelector('.sparkline-peak-badge');
+    let resetBtn = svg.parentElement.querySelector('.sparkline-peak-reset');
     if (!text) {
       if (badge) badge.textContent = '';
+      if (resetBtn) resetBtn.classList.add('hidden');
       return;
     }
     if (!badge) {
@@ -97,6 +101,20 @@
       svg.parentElement.appendChild(badge);
     }
     badge.textContent = text;
+
+    if (!resetBtn) {
+      resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'sparkline-peak-reset ml-1 px-1 rounded text-[10px] text-slate-500 hover:text-cyan-300 hover:bg-slate-800/80 transition-colors cursor-pointer flex-shrink-0 leading-none';
+      resetBtn.textContent = '↺';
+      resetBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (typeof window.resetSessionPeaks === 'function') window.resetSessionPeaks();
+      });
+      svg.parentElement.appendChild(resetBtn);
+    }
+    resetBtn.title = isEn() ? 'Reset Session Peaks' : 'Oturum Tepelerini Sıfırla';
+    resetBtn.classList.remove('hidden');
   }
 
   window.resetSessionPeaks = function () {
@@ -240,6 +258,7 @@
   const CHART_METRIC_GROUPS = {
     cpu_usage: [
       { key: 'cpu_usage', labelTr: 'CPU Kullanım (%)', labelEn: 'CPU Usage (%)', unit: '%', color: '#34d399', isPct: true },
+      { key: 'cpu_max_core_load', labelTr: 'En Yoğun Çekirdek (%)', labelEn: 'Peak Core Load (%)', unit: '%', color: '#f43f5e', isPct: true },
       { key: 'cpu_temp', labelTr: 'CPU Sıcaklık (°C)', labelEn: 'CPU Temp (°C)', unit: '°C', color: '#f59e0b', isPct: false },
       { key: 'cpu_power', labelTr: 'CPU Güç (W)', labelEn: 'CPU Power (W)', unit: 'W', color: '#22d3ee', isPct: false }
     ],
@@ -568,6 +587,14 @@
       let cardEl = document.getElementById(cardId);
       if (n <= 2 + extraCount) {
         ensureStorageCatalogEntries(n);
+        if (typeof DEFAULT_SLOT_SENSOR_MAP !== 'undefined') {
+          DEFAULT_SLOT_SENSOR_MAP[`storage-${n}-1`] = `nvme${n}_temp`;
+          DEFAULT_SLOT_SENSOR_MAP[`storage-${n}-2`] = `nvme${n}_usage`;
+          DEFAULT_SLOT_SENSOR_MAP[`storage-${n}-3`] = `nvme${n}_read`;
+          DEFAULT_SLOT_SENSOR_MAP[`storage-${n}-4`] = `nvme${n}_write`;
+          DEFAULT_SLOT_SENSOR_MAP[`storage-${n}-5`] = `nvme${n}_health`;
+          DEFAULT_SLOT_SENSOR_MAP[`storage-${n}-6`] = `nvme${n}_free`;
+        }
         if (!cardEl) {
           cardEl = document.createElement('section');
           cardEl.id = cardId;
@@ -618,9 +645,31 @@
       }
     }
 
-    if (changed && typeof rebalanceDashboardGrid === 'function') {
-      rebalanceDashboardGrid();
+    if (changed) {
+      if (typeof setupDragAndDrop === 'function') setupDragAndDrop();
+      if (typeof setupSlotDragAndDrop === 'function') setupSlotDragAndDrop();
+      if (typeof rebalanceDashboardGrid === 'function') rebalanceDashboardGrid();
     }
+  }
+
+  function syncGpuFanPill(getVal, getPct) {
+    const pill = document.getElementById('gpu-fan-pill');
+    if (!pill) return;
+    const raw = getVal('gpu_fan_rpm');
+    if (raw === null || raw === undefined || raw === '—' || raw === '--') {
+      pill.classList.add('hidden');
+      return;
+    }
+    const rpm = Math.round(parseMetricNumber(raw));
+    if (isNaN(rpm)) {
+      pill.classList.add('hidden');
+      return;
+    }
+    const pctRaw = getPct('gpu_fan_rpm');
+    const pct = (pctRaw !== undefined && pctRaw !== null && !isNaN(pctRaw)) ? Math.round(Number(pctRaw)) : null;
+    pill.textContent = pct !== null ? `🌀 ${rpm} RPM (%${pct})` : `🌀 ${rpm} RPM`;
+    pill.title = isEn() ? 'GPU Fan Speed' : 'GPU Fan Devri';
+    pill.classList.remove('hidden');
   }
 
   // ==================== 5. SETTINGS, POLLING, CSV & PROFILE BACKUP TAB ====================
@@ -632,6 +681,8 @@
 
     const meta = window.corePulseMetaState || {};
     const curPoll = Number(meta.pollingIntervalMs) || 1000;
+    const curTrayMode = meta.trayIconMode || 'logo';
+    const gameRules = Array.isArray(meta.gameHudRules) ? meta.gameHudRules : [];
     const isRec = Boolean(meta.isCsvRecording);
     const sampleCount = Number(meta.csvSampleCount) || 0;
     const ctCount = Number(meta.clickThroughCount) || 0;
@@ -648,6 +699,42 @@
         : 'px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer';
       return `<button type="button" onclick="setCorePulsePollingInterval(${ms})" class="${cls}">${lbl}</button>`;
     }).join('');
+
+    const trayBtns = [
+      ['logo', isEn() ? 'Logo' : 'Logo'],
+      ['cpu_temp', 'CPU °C'],
+      ['gpu_temp', 'GPU °C']
+    ].map(([mKey, lbl]) => {
+      const active = curTrayMode === mKey;
+      const cls = active
+        ? 'px-3 py-1.5 rounded-lg bg-cyan-600 text-white font-bold text-xs cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer';
+      return `<button type="button" onclick="setCorePulseTrayIconMode('${mKey}')" class="${cls}">${lbl}</button>`;
+    }).join('');
+
+    const dashOptions = (typeof customDashboards !== 'undefined' && Array.isArray(customDashboards) ? customDashboards : [])
+      .map(d => `<option value="${window.escapeHtml(d.id)}">${window.escapeHtml((d.icon || '🎯') + ' ' + (d.name || d.id))}</option>`)
+      .join('');
+
+    const rulesHtml = gameRules.length === 0
+      ? `<div class="text-[11px] text-slate-500 italic py-1">${isEn() ? 'No auto-HUD rules configured yet.' : 'Henüz otomatik HUD kuralı eklenmedi.'}</div>`
+      : gameRules.map((r, idx) => {
+          const proc = r.ProcessName || r.processName || '';
+          const dId = r.DashboardId || r.dashboardId || '';
+          const boost = r.BoostPollingMs || r.boostPollingMs || 500;
+          const dashObj = typeof customDashboards !== 'undefined' ? customDashboards.find(d => d.id === dId) : null;
+          const dashName = dashObj ? `${dashObj.icon || '🎯'} ${dashObj.name}` : dId;
+          return `
+            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-950/70 border border-slate-800/80">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-mono text-cyan-300 font-bold truncate">${window.escapeHtml(proc)}</span>
+                <span class="text-slate-500">→</span>
+                <span class="text-slate-200 truncate">${window.escapeHtml(dashName)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-[10px]">${boost} ms</span>
+              </div>
+              <button type="button" onclick="removeGameHudRule(${idx})" class="w-6 h-6 rounded bg-rose-950/70 hover:bg-rose-600 text-rose-300 hover:text-white text-xs cursor-pointer flex-shrink-0">✕</button>
+            </div>`;
+        }).join('');
 
     const recBtnCls = isRec
       ? 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs cursor-pointer'
@@ -668,6 +755,31 @@
 
         <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
+            <span class="font-bold text-white block">${isEn() ? '🌡️ System Tray Icon Mode' : '🌡️ Sistem Tepsisi İkonu Modu'}</span>
+            <span class="text-[11px] text-slate-400">${isEn() ? 'Show live color-coded CPU or GPU °C directly on the taskbar tray.' : 'Görev çubuğu tepsisinde canlı renkli CPU veya GPU °C değeri gösterir.'}</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">${trayBtns}</div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2.5">
+          <div>
+            <span class="font-bold text-white block">${isEn() ? '🎮 Game / App Auto-HUD & Polling' : '🎮 Oyun / Uygulama Otomatik HUD & Hız'}</span>
+            <span class="text-[11px] text-slate-400">${isEn() ? 'Auto-open a pinned HUD overlay and boost refresh rate when a matched .exe runs.' : 'Eşleşen bir .exe çalıştığında HUD penceresini otomatik açıp sabitleyin ve okuma hızını artırın.'}</span>
+          </div>
+          <div class="space-y-1.5">${rulesHtml}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-1">
+            <input type="text" id="game-hud-proc-input" placeholder="${isEn() ? 'Process (e.g. cs2.exe)' : 'Süreç (ör: cs2.exe)'}" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 font-mono">
+            <select id="game-hud-dash-select" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">${dashOptions}</select>
+            <select id="game-hud-poll-select" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+              <option value="500">500 ms</option>
+              <option value="1000">${isEn() ? '1 sec' : '1 sn'}</option>
+            </select>
+            <button type="button" onclick="addGameHudRule()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs cursor-pointer">+ ${isEn() ? 'Add Rule' : 'Kural Ekle'}</button>
+          </div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
             <span class="font-bold text-white block">${isEn() ? '📄 CSV Telemetry Logger' : '📄 CSV Telemetri Kaydı'}</span>
             <span class="text-[11px] text-slate-400">${isEn() ? 'Logs timestamped CPU, GPU, RAM, network and ping metrics to CSV.' : 'CPU, GPU, RAM, ağ ve ping verilerini zaman damgalı CSV dosyasına kaydeder.'}</span>
           </div>
@@ -676,12 +788,17 @@
 
         <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <span class="font-bold text-white block">${isEn() ? '📊 Session Peak Values' : '📊 Oturum Tepe Değerleri (Min / Max)'}</span>
-            <span class="text-[11px] text-slate-400">${isEn() ? 'Clear recorded peak temperatures, wattage and throughput in current session.' : 'Bu oturumdaki tepe sıcaklık, güç ve hız kayıtlarını sıfırlar.'}</span>
+            <span class="font-bold text-white block">${isEn() ? '📊 Session Peak Values & Summary' : '📊 Oturum Tepe Değerleri & Özet Rapor'}</span>
+            <span class="text-[11px] text-slate-400">${isEn() ? 'Copy Markdown hardware report or clear session peak records.' : 'Markdown donanım özetini panoya kopyalayın veya oturum tepe değerlerini sıfırlayın.'}</span>
           </div>
-          <button type="button" onclick="resetSessionPeaks()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-semibold text-xs cursor-pointer">
-            ↺ ${isEn() ? 'Reset Peaks' : 'Tepeleri Sıfırla'}
-          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="copySessionSummary()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-cyan-700 border border-slate-700 text-emerald-300 font-semibold text-xs cursor-pointer">
+              📋 ${isEn() ? 'Copy Summary' : 'Özeti Kopyala'}
+            </button>
+            <button type="button" onclick="resetSessionPeaks()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 font-semibold text-xs cursor-pointer">
+              ↺ ${isEn() ? 'Reset Peaks' : 'Tepeleri Sıfırla'}
+            </button>
+          </div>
         </div>
 
         ${ctCount > 0 ? `
@@ -731,13 +848,211 @@
     }
   };
 
+  window.setCorePulseTrayIconMode = function (mode) {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ action: 'setTrayIconMode', mode });
+    }
+  };
+
+  window.addGameHudRule = function () {
+    const procEl = document.getElementById('game-hud-proc-input');
+    const dashEl = document.getElementById('game-hud-dash-select');
+    const pollEl = document.getElementById('game-hud-poll-select');
+    const proc = procEl ? procEl.value.trim() : '';
+    const dashId = dashEl ? dashEl.value : '';
+    const boostMs = pollEl ? (parseInt(pollEl.value, 10) || 500) : 500;
+    if (!proc || !dashId) {
+      if (typeof showToast === 'function') {
+        showToast(isEn() ? 'Enter process name and select a HUD.' : 'Süreç adı girip bir HUD seçin.');
+      }
+      return;
+    }
+    const existing = Array.isArray(window.corePulseMetaState.gameHudRules) ? [...window.corePulseMetaState.gameHudRules] : [];
+    const normalized = existing.map(r => ({
+      processName: r.ProcessName || r.processName || '',
+      dashboardId: r.DashboardId || r.dashboardId || '',
+      boostPollingMs: r.BoostPollingMs || r.boostPollingMs || 500,
+      enabled: r.Enabled !== undefined ? Boolean(r.Enabled) : (r.enabled !== undefined ? Boolean(r.enabled) : true)
+    }));
+    normalized.push({ processName: proc, dashboardId: dashId, boostPollingMs: boostMs, enabled: true });
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ action: 'saveGameHudRules', rules: normalized });
+    }
+    if (procEl) procEl.value = '';
+  };
+
+  window.removeGameHudRule = function (idx) {
+    const existing = Array.isArray(window.corePulseMetaState.gameHudRules) ? [...window.corePulseMetaState.gameHudRules] : [];
+    existing.splice(idx, 1);
+    const normalized = existing.map(r => ({
+      processName: r.ProcessName || r.processName || '',
+      dashboardId: r.DashboardId || r.dashboardId || '',
+      boostPollingMs: r.BoostPollingMs || r.boostPollingMs || 500,
+      enabled: r.Enabled !== undefined ? Boolean(r.Enabled) : (r.enabled !== undefined ? Boolean(r.enabled) : true)
+    }));
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ action: 'saveGameHudRules', rules: normalized });
+    }
+  };
+
+  window.triggerAutoGameHud = function (dashId, shouldOpen) {
+    if (!dashId) return;
+    const winRef = typeof activePopoutWindows !== 'undefined' ? activePopoutWindows[dashId] : null;
+    if (shouldOpen) {
+      if (!winRef || winRef.closed) {
+        if (typeof openPopoutWindow === 'function') openPopoutWindow(dashId, { autoPin: true });
+      }
+    } else if (winRef && !winRef.closed) {
+      try { winRef.close(); } catch (e) { }
+    }
+  };
+
+  // ==================== 6. TOP PROCESSES MODAL & SESSION SUMMARY ====================
+  let activeTopProcTab = 'cpu';
+  let topProcPollTimer = null;
+  let lastTopProcData = null;
+
+  function fetchTopProcesses() {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ action: 'getTopProcesses' });
+    }
+  }
+
+  window.openTopProcessesModal = function (initialTab) {
+    const modal = document.getElementById('top-processes-modal');
+    if (!modal) return;
+    activeTopProcTab = initialTab === 'ram' ? 'ram' : 'cpu';
+    updateTopProcTabUi();
+    modal.classList.remove('hidden');
+    fetchTopProcesses();
+    if (topProcPollTimer) clearInterval(topProcPollTimer);
+    topProcPollTimer = setInterval(fetchTopProcesses, 2000);
+  };
+
+  window.closeTopProcessesModal = function () {
+    const modal = document.getElementById('top-processes-modal');
+    if (modal) modal.classList.add('hidden');
+    if (topProcPollTimer) {
+      clearInterval(topProcPollTimer);
+      topProcPollTimer = null;
+    }
+  };
+
+  window.switchTopProcessesTab = function (tab) {
+    activeTopProcTab = tab === 'ram' ? 'ram' : 'cpu';
+    updateTopProcTabUi();
+    if (lastTopProcData) renderTopProcessesList();
+  };
+
+  function updateTopProcTabUi() {
+    const cpuBtn = document.getElementById('top-proc-tab-cpu');
+    const ramBtn = document.getElementById('top-proc-tab-ram');
+    if (cpuBtn) {
+      cpuBtn.className = activeTopProcTab === 'cpu'
+        ? 'px-3 py-1.5 rounded-lg bg-cyan-600 text-white font-bold text-xs cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer';
+    }
+    if (ramBtn) {
+      ramBtn.className = activeTopProcTab === 'ram'
+        ? 'px-3 py-1.5 rounded-lg bg-cyan-600 text-white font-bold text-xs cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer';
+    }
+  }
+
+  window.renderTopProcessesData = function (data) {
+    if (!data) return;
+    lastTopProcData = data;
+    renderTopProcessesList();
+  };
+
+  function renderTopProcessesList() {
+    const listEl = document.getElementById('top-processes-list');
+    const subEl = document.getElementById('top-proc-modal-sub');
+    if (!listEl || !lastTopProcData) return;
+
+    const totalProcs = lastTopProcData.TotalProcesses ?? lastTopProcData.totalProcesses ?? 0;
+    if (subEl) {
+      subEl.textContent = isEn()
+        ? `Live refresh (2s) • ${totalProcs} processes`
+        : `Canlı yenilenir (2 sn) • ${totalProcs} süreç`;
+    }
+
+    const rawList = activeTopProcTab === 'ram'
+      ? (lastTopProcData.TopRam || lastTopProcData.topRam || [])
+      : (lastTopProcData.TopCpu || lastTopProcData.topCpu || []);
+
+    if (!rawList.length) {
+      listEl.innerHTML = `<div class="text-slate-500 text-center py-4">${isEn() ? 'Collecting process metrics...' : 'Süreç verileri toplanıyor...'}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = rawList.map((item, idx) => {
+      const name = item.Name || item.name || '—';
+      const cpu = Number(item.CpuPercent ?? item.cpuPercent ?? 0);
+      const ramMb = Number(item.RamMb ?? item.ramMb ?? 0);
+      const cnt = Number(item.InstanceCount ?? item.instanceCount ?? 1);
+      const ramStr = ramMb >= 1024 ? `${(ramMb / 1024).toFixed(2)} GB` : `${Math.round(ramMb)} MB`;
+      const primary = activeTopProcTab === 'ram' ? ramStr : `%${cpu.toFixed(1)}`;
+      const secondary = activeTopProcTab === 'ram' ? `CPU %${cpu.toFixed(1)}` : ramStr;
+      const barPct = activeTopProcTab === 'ram'
+        ? Math.min(100, Math.max(4, (ramMb / Math.max(1024, (rawList[0].RamMb ?? rawList[0].ramMb ?? 1024))) * 100))
+        : Math.min(100, Math.max(2, cpu));
+      return `
+        <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 rounded-md bg-slate-800 text-cyan-400 font-bold flex items-center justify-center text-[10px] flex-shrink-0">${idx + 1}</span>
+              <span class="text-white font-semibold truncate font-sans">${window.escapeHtml(name)}</span>
+              ${cnt > 1 ? `<span class="text-[10px] text-slate-400 font-mono">(${cnt}x)</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2.5 flex-shrink-0">
+              <span class="text-[11px] text-slate-400">${secondary}</span>
+              <span class="text-cyan-300 font-bold">${primary}</span>
+            </div>
+          </div>
+          <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 rounded-full" style="width:${barPct.toFixed(0)}%;"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.copySessionSummary = function () {
+    const tMap = window.lastLiveTelemetryMap || {};
+    const val = k => {
+      const it = tMap[k];
+      if (!it) return '—';
+      const v = it.Value !== undefined ? it.Value : (it.value !== undefined ? it.value : '—');
+      const u = it.Unit !== undefined ? it.Unit : (it.unit !== undefined ? it.unit : '');
+      return v === '—' || v === '--' ? '—' : (u ? `${v} ${u}` : `${v}`);
+    };
+    const pk = (k, unit) => {
+      const p = TRACKED_PEAKS[k];
+      if (!p) return '—';
+      return `${formatPeakNum(p.min, unit)} / ${formatPeakNum(p.max, unit)}`;
+    };
+
+    const lines = [
+      `## CorePulse v1.5.0 — ${isEn() ? 'Session Telemetry Summary' : 'Oturum Telemetri Özeti'}`,
+      `- **CPU:** ${val('hw_cpu_name')} | ${val('cpu_temp')} | ${val('cpu_usage')} | ${val('cpu_clock')} | ${val('cpu_power')} (Peak: ${pk('cpu_temp', '°C')} / ${pk('cpu_power', 'W')})`,
+      `- **GPU:** ${val('hw_gpu_name')} | ${val('gpu_temp')} | ${val('gpu_usage')} | ${val('gpu_power')} (Peak: ${pk('gpu_temp', '°C')} / ${pk('gpu_power', 'W')})`,
+      `- **RAM:** ${val('hw_ram_name')} | ${val('ram_used')} / ${val('ram_usage')} | ${val('ram_temp')}`,
+      `- **Timestamp:** ${new Date().toLocaleString()}`
+    ];
+
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage({ action: 'copyToClipboard', text: lines.join('\n') });
+    }
+  };
+
   window.exportCorePulseProfile = function () {
     const payload = {
       schema: 'corepulse-profile-v1',
-      version: '1.4.1',
+      version: '1.5.0',
       exportedAt: new Date().toISOString(),
       language: window.currentLang || 'tr',
-      standardLayout: localStorage.getItem('corepulse_std_layout_v6') || null,
+      standardLayout: localStorage.getItem('corepulse_std_layout_v7') || null,
       customDashboards: localStorage.getItem('corepulse_custom_dashboards_v2') || null,
       customMaxMap: localStorage.getItem('corepulse_custom_max_v1') || null,
       cardAlerts: localStorage.getItem(ALERT_STORAGE_KEY) || null
@@ -759,7 +1074,7 @@
       if (!parsed || typeof parsed !== 'object' || parsed.schema !== 'corepulse-profile-v1') {
         throw new Error(isEn() ? 'Invalid CorePulse profile file.' : 'Geçersiz CorePulse profil dosyası.');
       }
-      if (parsed.standardLayout) localStorage.setItem('corepulse_std_layout_v6', parsed.standardLayout);
+      if (parsed.standardLayout) localStorage.setItem('corepulse_std_layout_v7', parsed.standardLayout);
       if (parsed.customDashboards) {
         localStorage.setItem('corepulse_custom_dashboards_v2', parsed.customDashboards);
         try {
@@ -828,7 +1143,67 @@
       evaluateCardAlerts(getVal);
       syncDynamicFans(getVal);
       syncDynamicStorageCards(getVal, getUnit, getPct);
+      syncGpuFanPill(getVal, getPct);
       renderChartDetailModal();
+    };
+  }
+
+  const origApplyLanguage = window.applyLanguage;
+  if (typeof origApplyLanguage === 'function') {
+    window.applyLanguage = function (lang) {
+      origApplyLanguage(lang);
+      const en = lang === 'en';
+
+      for (let n = 3; n <= 6; n++) {
+        const span = document.querySelector(`#card-storage-${n} span.uppercase.text-cyan-400`);
+        if (span) span.textContent = en ? `Storage ${n}` : `Depolama ${n}`;
+        const h2 = document.getElementById(`card-header-storage-${n}`);
+        if (h2 && h2.dataset.userEdited !== '1' && /^Depolama Birimi|^Storage Unit/.test(h2.textContent.trim())) {
+          h2.textContent = en ? `Storage Unit ${n}` : `Depolama Birimi ${n}`;
+        }
+      }
+
+      const cfgSub = document.querySelector('#card-config-modal .border-b p');
+      if (cfgSub) cfgSub.textContent = en ? 'Configure panel width and threshold alarm limits' : 'Panel genişliğini ve sesli uyarı limitlerini ayarlayın';
+      const cfgGroups = document.querySelectorAll('#card-config-modal .space-y-3\\.5 > div');
+      if (cfgGroups[0]) {
+        const h = cfgGroups[0].querySelector(':scope > span');
+        if (h) h.textContent = en ? 'Card Size (Width)' : 'Kart Boyutu (Genişlik)';
+        const defB = cfgGroups[0].querySelector('button:first-child');
+        if (defB) defB.textContent = en ? 'Default' : 'Varsayılan';
+      }
+      if (cfgGroups[1]) {
+        const h = cfgGroups[1].querySelector(':scope > span');
+        if (h) h.textContent = en ? 'Critical Threshold & Alert' : 'Kritik Eşik & Uyarı';
+        const lim = cfgGroups[1].querySelector('.flex.items-center.justify-between > span');
+        if (lim) lim.textContent = en ? 'Critical Threshold Limit:' : 'Kritik Eşik Sınırı:';
+        const al = cfgGroups[1].querySelector('label > span');
+        if (al) al.textContent = en ? '🔔 Sound Alarm at Critical Threshold' : '🔔 Kritik Eşikte Sesli Alarm';
+      }
+      const cfgCancel = document.querySelector('#card-config-modal .border-t button:first-child');
+      const cfgSave = document.querySelector('#card-config-modal .border-t button:last-child');
+      if (cfgCancel) cfgCancel.textContent = en ? 'Cancel' : 'İptal';
+      if (cfgSave) cfgSave.textContent = en ? 'Save' : 'Kaydet';
+
+      const dashModalSub = document.querySelector('#custom-dashboard-modal .border-b p');
+      if (dashModalSub) dashModalSub.textContent = en ? 'Pick your hardware metrics and configure a standalone HUD window' : 'İstediğiniz donanım metriklerini seçip bağımsız pencere olarak yapılandırın';
+      const dashTitle = document.getElementById('modal-dashboard-title');
+      if (dashTitle && /^Yeni Özel Dashboard|^Create New Custom/.test(dashTitle.textContent.trim())) {
+        dashTitle.textContent = en ? 'Create New Custom Dashboard' : 'Yeni Özel Dashboard Tanımla';
+      }
+      const dashCancel = document.querySelector('#custom-dashboard-modal .border-t button[onclick="closeCustomDashboardModal()"]');
+      const dashSaveSpan = document.querySelector('#custom-dashboard-modal .border-t button[onclick="saveCustomDashboardForm()"] span:last-child');
+      if (dashCancel) dashCancel.textContent = en ? 'Cancel' : 'Vazgeç';
+      if (dashSaveSpan) dashSaveSpan.textContent = en ? 'Save Dashboard' : "Dashboard'u Kaydet";
+
+      const procTitle = document.getElementById('top-proc-modal-title');
+      if (procTitle) procTitle.textContent = en ? 'Top 5 Resource-Consuming Processes' : 'En Çok Kaynak Kullanan İlk 5 İşlem';
+      const procSub = document.getElementById('top-proc-modal-sub');
+      if (procSub && !lastTopProcData) procSub.textContent = en ? 'Live refresh (2s)' : 'Canlı yenilenir (2 sn)';
+      if (lastTopProcData) renderTopProcessesList();
+
+      const chartCopyBtn = document.querySelector('#chart-detail-modal button[onclick="copySessionSummary()"]');
+      if (chartCopyBtn) chartCopyBtn.textContent = en ? '📋 Copy Summary' : '📋 Raporu Kopyala';
     };
   }
 
@@ -842,7 +1217,9 @@
         pollingIntervalMs: meta.pollingIntervalMs || 1000,
         isCsvRecording: Boolean(meta.isCsvRecording),
         csvSampleCount: meta.csvSampleCount || 0,
-        clickThroughCount: meta.clickThroughCount || 0
+        clickThroughCount: meta.clickThroughCount || 0,
+        trayIconMode: meta.trayIconMode || 'logo',
+        gameHudRules: Array.isArray(meta.gameHudRules) ? meta.gameHudRules : []
       };
 
       const recBtn = document.getElementById('btn-csv-rec-indicator');
@@ -870,8 +1247,13 @@
       }
 
       const gsModal = document.getElementById('global-settings-modal');
-      if (gsModal && !gsModal.classList.contains('hidden') && currentActiveCategory === 'settings') {
-        window.renderSettingsBackupTab(document.getElementById('sensor-catalog-container'), document.getElementById('sensor-count-badge'));
+      const catalogContainer = document.getElementById('sensor-catalog-container');
+      const activeEl = document.activeElement;
+      const isEditingSettings = activeEl && catalogContainer && catalogContainer.contains(activeEl) &&
+        (activeEl.tagName === 'INPUT' || activeEl.tagName === 'SELECT');
+
+      if (gsModal && !gsModal.classList.contains('hidden') && currentActiveCategory === 'settings' && !isEditingSettings) {
+        window.renderSettingsBackupTab(catalogContainer, document.getElementById('sensor-count-badge'));
       }
     };
   }

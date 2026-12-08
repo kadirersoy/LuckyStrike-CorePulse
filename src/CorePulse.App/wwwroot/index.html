@@ -122,6 +122,7 @@
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 font-mono">İşlemci</span>
               <div class="card-header-actions flex items-center gap-1.5">
+                <button onclick="openTopProcessesModal('cpu')" class="text-slate-400 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="En Çok CPU Kullanan İşlemler">📋</button>
                 <button onclick="toggleCardLock('card-cpu', this)" class="btn-card-lock text-slate-400 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Bu Kartı Kilitle / Boyutlandır">🔒</button>
                 <button onclick="openCardConfig('cpu', 'İşlemci')" class="text-slate-500 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Görünüm Ayarları">⚙️</button>
               </div>
@@ -180,11 +181,11 @@
               <div id="slot-cpu-4" onclick="openSlotFormatConfig('cpu', 4)" class="metric-slot group relative bg-slate-900/60 p-2 rounded-xl border border-slate-800/80 space-y-1">
                 <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
                 <div class="flex items-center justify-between">
-                  <span class="text-xs text-slate-300 font-medium">Güç Tüketimi</span>
-                  <span class="text-sm font-bold text-emerald-400 font-mono">47,8 W</span>
+                  <span class="text-xs text-slate-300 font-medium">En Yoğun Çekirdek</span>
+                  <span class="text-sm font-bold text-emerald-400 font-mono">%24</span>
                 </div>
                 <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                  <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full" style="width: 30%;"></div>
+                  <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full" style="width: 24%;"></div>
                 </div>
               </div>
             </div>
@@ -198,8 +199,8 @@
               </div>
               <div id="slot-cpu-6" onclick="openSlotFormatConfig('cpu', 6)" class="metric-slot group relative bg-slate-950/50 p-2 rounded-xl border border-slate-800/60">
                 <button onclick="event.stopPropagation(); removeSlot(this)" class="slot-remove-btn hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold items-center justify-center shadow cursor-pointer z-10" title="Metriği Kaldır">✕</button>
-                <span class="text-slate-400 block text-[10px] font-sans">CPU VCore</span>
-                <span class="font-bold text-cyan-400 text-sm font-mono mt-0.5 block">1,18 V</span>
+                <span class="text-slate-400 block text-[10px] font-sans">Güç Tüketimi</span>
+                <span class="font-bold text-emerald-400 text-sm font-mono mt-0.5 block">47,8 W</span>
               </div>
             </div>
           </div>
@@ -237,6 +238,7 @@
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 font-mono">Ekran Kartı</span>
               <div class="card-header-actions flex items-center gap-1.5">
+                <span id="gpu-fan-pill" class="hidden px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-cyan-300 font-mono text-[10px] font-semibold">🌀 0 RPM</span>
                 <button onclick="toggleCardLock('card-gpu', this)" class="btn-card-lock text-slate-400 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Bu Kartı Kilitle / Boyutlandır">🔒</button>
                 <button onclick="openCardConfig('gpu', 'Ekran Kartı')" class="text-slate-500 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Görünüm Ayarları">⚙️</button>
               </div>
@@ -455,6 +457,8 @@
             <div class="flex items-center justify-between">
               <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 font-mono">Bellek</span>
               <div class="card-header-actions flex items-center gap-1.5">
+                <button onclick="window.chrome?.webview?.postMessage({ action: 'clearStandbyRam' })" class="text-cyan-400 hover:text-white text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Standby Belleği Temizle">⚡</button>
+                <button onclick="openTopProcessesModal('ram')" class="text-slate-400 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="En Çok RAM Kullanan İşlemler">📋</button>
                 <button onclick="toggleCardLock('card-ram', this)" class="btn-card-lock text-slate-400 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Bu Kartı Kilitle / Boyutlandır">🔒</button>
                 <button onclick="openCardConfig('ram', 'Bellek')" class="text-slate-500 hover:text-cyan-400 text-xs p-1 rounded hover:bg-slate-800 transition-colors cursor-pointer" title="Görünüm Ayarları">⚙️</button>
               </div>
@@ -1312,7 +1316,8 @@
       <span id="footer-auto-ram-badge" class="hidden font-mono" style="color:#22d3ee;font-size:10px;flex-shrink:0;">Oto RAM &lt;%5</span>
     </div>
     <div style="display:flex;align-items:center;gap:6px;color:#64748b;font-size:10.5px;letter-spacing:0.02em;flex-shrink:0;">
-      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.4.1</button>
+      <button type="button" id="footer-update-badge" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="hidden font-mono" style="background:rgba(244,63,94,0.16);border:1px solid rgba(244,63,94,0.55);color:#fda4af;border-radius:5px;padding:1px 6px;font-size:10px;font-weight:700;cursor:pointer;">⬆ Güncelle</button>
+      <button type="button" id="footer-app-version" onclick="window.chrome?.webview?.postMessage({ action: 'openUpdateDialog' })" class="font-mono" style="color:#94a3b8;font-size:10px;" title="Sürüm Kontrolü &amp; Güncelleme">v1.5.0</button>
       <span style="color:#334155;">•</span>
       <span>Powered by <span style="color:#94a3b8;font-weight:600;">LuckyStrike</span></span>
     </div>
@@ -1539,7 +1544,10 @@
             <span id="chart-sample-count" class="text-xs text-slate-400 font-mono">Son 300 ölçüm</span>
           </div>
         </div>
-        <button onclick="closeChartDetailModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="copySessionSummary()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-cyan-700 border border-slate-700 text-cyan-300 hover:text-white text-xs font-semibold cursor-pointer">📋 Raporu Kopyala</button>
+          <button onclick="closeChartDetailModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+        </div>
       </div>
 
       <div id="chart-modal-tabs" class="flex items-center gap-2 flex-wrap"></div>
@@ -1567,6 +1575,27 @@
           <span id="chart-stat-max" class="text-sm font-bold text-amber-400">—</span>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. MODAL: EN ÇOK KAYNAK KULLANAN İŞLEMLER ==================== -->
+  <div id="top-processes-modal" onclick="if(event.target === this) closeTopProcessesModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+    <div class="bg-[#0d131f] border border-cyan-500/60 rounded-3xl w-full max-w-lg shadow-2xl p-6 space-y-4" style="background-color: #0d131f !important;">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">📋</span>
+          <div>
+            <h3 id="top-proc-modal-title" class="text-sm font-bold text-white leading-none">En Çok Kaynak Kullanan İlk 5 İşlem</h3>
+            <span id="top-proc-modal-sub" class="text-[11px] text-slate-400 font-mono">Canlı yenilenir (2 sn)</span>
+          </div>
+        </div>
+        <button onclick="closeTopProcessesModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="top-proc-tab-cpu" onclick="switchTopProcessesTab('cpu')" class="px-3 py-1.5 rounded-lg bg-cyan-600 text-white font-bold text-xs cursor-pointer">🖥️ CPU (%)</button>
+        <button type="button" id="top-proc-tab-ram" onclick="switchTopProcessesTab('ram')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer">⚡ RAM (MB)</button>
+      </div>
+      <div id="top-processes-list" class="space-y-2 text-xs font-mono"></div>
     </div>
   </div>
 
@@ -1737,6 +1766,7 @@
           { id: "cpu_temp", name: "CPU Sıcaklık", value: "53", unit: "°C", percent: 53, defaultMax: 100, desc: "Tctl/Tdie Çekirdek Sıcaklığı" },
           { id: "cpu_usage", name: "CPU Kullanım", value: "10", unit: "%", percent: 10, defaultMax: 100, desc: "Toplam İşlemci Yükü" },
           { id: "cpu_clock", name: "CPU Frekans", value: "5061", unit: "MHz", percent: 93, defaultMax: 5450, desc: "Efektif Çekirdek Hızı" },
+          { id: "cpu_max_core_load", name: "En Yoğun Çekirdek", value: "24", unit: "%", percent: 24, defaultMax: 100, desc: "Anlık En Yüklü İşlemci Çekirdeği (%)" },
           { id: "cpu_hot_core", name: "En Sıcak Çekirdek", value: "56", unit: "°C", percent: 56, defaultMax: 100, desc: "En Yüksek Isınan Çekirdek Sıcaklığı" },
           { id: "cpu_power", name: "CPU Güç Tüketimi", value: "47.8", unit: "W", percent: 30, defaultMax: 162, desc: "Paket TDP Güç Tüketimi" }
         ]
@@ -1751,7 +1781,8 @@
           { id: "gpu_vram_used", name: "VRAM Kullanımı", value: "2.8 / 16", unit: "GB", percent: 18, defaultMax: 16, desc: "VRAM Bellek Kullanımı" },
           { id: "gpu_hotspot", name: "Hotspot Sıcaklığı", value: "50", unit: "°C", percent: 48, defaultMax: 105, desc: "En Sıcak Nokta Sıcaklığı" },
           { id: "gpu_power", name: "GPU Güç Tüketimi", value: "33.1", unit: "W", percent: 10, defaultMax: 360, desc: "Toplam Grafik Kartı Gücü" },
-          { id: "gpu_mem_clock", name: "GPU Bellek Frekansı", value: "15001", unit: "MHz", percent: 94, defaultMax: 16000, desc: "VRAM Bellek Saat Hızı" }
+          { id: "gpu_mem_clock", name: "GPU Bellek Frekansı", value: "15001", unit: "MHz", percent: 94, defaultMax: 16000, desc: "VRAM Bellek Saat Hızı" },
+          { id: "gpu_fan_rpm", name: "GPU Fan Hızı", value: "—", unit: "RPM", percent: 0, defaultMax: 3500, desc: "Ekran Kartı Fan Devri (Zero-RPM destekli)" }
         ]
       },
       igpu: {
@@ -1898,7 +1929,7 @@
       try {
         captureLayoutSnapshot();
         if (layoutSnapshot) {
-          localStorage.setItem('corepulse_std_layout_v6', JSON.stringify(layoutSnapshot));
+          localStorage.setItem('corepulse_std_layout_v7', JSON.stringify(layoutSnapshot));
         }
       } catch(e) {}
     }
@@ -1908,7 +1939,8 @@
         localStorage.removeItem('corepulse_std_layout_v3');
         localStorage.removeItem('corepulse_std_layout_v4');
         localStorage.removeItem('corepulse_std_layout_v5');
-        const saved = localStorage.getItem('corepulse_std_layout_v6');
+        localStorage.removeItem('corepulse_std_layout_v6');
+        const saved = localStorage.getItem('corepulse_std_layout_v7');
         if (!saved) {
           rebalanceDashboardGrid();
           return;
@@ -2225,7 +2257,9 @@
 
       // Yük / Kullanım / Bellek (% üzerinden 4 kademe)
       cpu_usage: { mode: 'pct', limits: [40, 72, 90] },
+      cpu_max_core_load: { mode: 'pct', limits: [55, 82, 95] },
       gpu_usage: { mode: 'pct', limits: [40, 75, 92] },
+      gpu_fan_rpm: { mode: 'pct', limits: [50, 75, 90] },
       igpu_usage: { mode: 'pct', limits: [40, 75, 92] },
       ram_usage: { mode: 'pct', limits: [50, 76, 90] },
       ram_used: { mode: 'pct', limits: [50, 76, 90] },
@@ -2281,6 +2315,15 @@
       volt_soc: { mode: 'val', limits: [1.12, 1.25, 1.30] },
       volt_dram: { mode: 'val', limits: [1.28, 1.40, 1.46] }
     };
+
+    for (let dn = 3; dn <= 6; dn++) {
+      METRIC_PROFILES[`nvme${dn}_temp`] = METRIC_PROFILES.nvme2_temp;
+      METRIC_PROFILES[`nvme${dn}_usage`] = METRIC_PROFILES.nvme2_usage;
+      METRIC_PROFILES[`nvme${dn}_health`] = METRIC_PROFILES.nvme2_health;
+      METRIC_PROFILES[`nvme${dn}_free`] = METRIC_PROFILES.nvme2_free;
+      METRIC_PROFILES[`nvme${dn}_read`] = METRIC_PROFILES.nvme2_read;
+      METRIC_PROFILES[`nvme${dn}_write`] = METRIC_PROFILES.nvme2_write;
+    }
 
     // ==================== MAKSİMUM DEĞER YÖNETİMİ (VARSAYILAN & KULLANICI ÖZEL MAKS) ====================
     let customMaxMap = {};
@@ -2790,7 +2833,7 @@
     }
 
     // ==================== POPOUT AYRI PENCERE (CANLI GÜNCELLENEN & RESPONSIVE ÖLÇEKLENEN) ====================
-    function openPopoutWindow(dashId) {
+    function openPopoutWindow(dashId, opts) {
       const dash = customDashboards.find(d => d.id === dashId);
       if (!dash) return;
 
@@ -2810,10 +2853,11 @@
       const leftPos = Math.max(20, window.screen.availWidth - width - 60);
       const topPos = 60;
 
+      const targetUrl = (opts && opts.autoPin) ? 'about:blank#autopin' : 'about:blank';
       const winFeatures = `width=${width},height=${height},left=${leftPos},top=${topPos},menubar=no,toolbar=no,location=no,status=no,resizable=yes`;
       let popWin = null;
       try {
-        popWin = window.open('about:blank', 'cp_pop_' + dash.id, winFeatures);
+        popWin = window.open(targetUrl, 'cp_pop_' + dash.id, winFeatures);
       } catch(e) {
         popWin = null;
       }
@@ -3550,7 +3594,7 @@
 
     // ==================== SLOT MODAL & ATAMA ====================
     const DEFAULT_SLOT_SENSOR_MAP = {
-      'cpu-1': 'cpu:cpu_temp', 'cpu-2': 'cpu:cpu_usage', 'cpu-3': 'cpu:cpu_clock', 'cpu-4': 'cpu:cpu_power', 'cpu-5': 'cpu:cpu_hot_core', 'cpu-6': 'motherboard:volt_vcore',
+      'cpu-1': 'cpu:cpu_temp', 'cpu-2': 'cpu:cpu_usage', 'cpu-3': 'cpu:cpu_clock', 'cpu-4': 'cpu:cpu_max_core_load', 'cpu-5': 'cpu:cpu_hot_core', 'cpu-6': 'cpu:cpu_power',
       'gpu-1': 'gpu:gpu_temp', 'gpu-2': 'gpu:gpu_usage', 'gpu-3': 'gpu:gpu_clock', 'gpu-4': 'gpu:gpu_vram_used', 'gpu-5': 'gpu:gpu_hotspot', 'gpu-6': 'gpu:gpu_power',
       'igpu-1': 'igpu:igpu_temp', 'igpu-2': 'igpu:igpu_usage', 'igpu-3': 'igpu:igpu_clock', 'igpu-4': 'igpu:igpu_vram_used', 'igpu-5': 'igpu:igpu_power',
       'ram-1': 'ram:ram_temp', 'ram-2': 'ram:ram_usage', 'ram-3': 'ram:ram_used', 'ram-4': 'ram:ram_free', 'ram-5': 'ram:ram_freq', 'ram-6': 'ram:ram_vdd',
@@ -4192,12 +4236,12 @@
       if (cpuUsage !== null) updateSlot('slot-cpu-2', cpuUsage, '%', getPct('cpu_usage'), false, 'cpu_usage');
       const cpuClock = getVal('cpu_clock');
       if (cpuClock !== null) updateSlot('slot-cpu-3', cpuClock, 'MHz', getPct('cpu_clock'), false, 'cpu_clock');
-      const cpuPower = getVal('cpu_power');
-      if (cpuPower !== null) updateSlot('slot-cpu-4', cpuPower, getUnit('cpu_power') || 'W', getPct('cpu_power'), false, 'cpu_power');
+      const cpuMaxCore = getVal('cpu_max_core_load');
+      if (cpuMaxCore !== null) updateSlot('slot-cpu-4', cpuMaxCore, '%', getPct('cpu_max_core_load'), false, 'cpu_max_core_load');
       const cpuHot = getVal('cpu_hot_core');
       if (cpuHot !== null) updateSlot('slot-cpu-5', cpuHot, '°C', getPct('cpu_hot_core'), false, 'cpu_hot_core');
-      const cpuVcore = getVal('volt_vcore');
-      if (cpuVcore !== null) updateSlot('slot-cpu-6', cpuVcore, 'V', getPct('volt_vcore'), false, 'volt_vcore');
+      const cpuPower = getVal('cpu_power');
+      if (cpuPower !== null) updateSlot('slot-cpu-6', cpuPower, getUnit('cpu_power') || 'W', getPct('cpu_power'), false, 'cpu_power');
 
       // GPU
       const gpuTemp = getVal('gpu_temp');
@@ -4441,11 +4485,12 @@
       if (!svg) return;
       const poly = svg.querySelector('polyline');
       if (!poly) return;
-      const arr = SPARK_HISTORY[key];
-      if (!arr || arr.length === 0) {
+      const fullArr = SPARK_HISTORY[key];
+      if (!fullArr || fullArr.length === 0) {
         poly.setAttribute('points', '');
         return;
       }
+      const arr = fullArr.length > 60 ? fullArr.slice(-60) : fullArr;
 
       const w = 120;
       const h = 20;
@@ -4471,7 +4516,7 @@
     }
 
     function updateSparklinesFromTelemetry(getVal) {
-      ['cpu_usage', 'cpu_temp', 'cpu_power', 'gpu_usage', 'gpu_temp', 'gpu_power', 'igpu_usage', 'ram_usage', 'ram_used', 'eth_down', 'eth_up', 'wifi_down', 'wifi_up'].forEach(k => {
+      ['cpu_usage', 'cpu_temp', 'cpu_max_core_load', 'cpu_power', 'gpu_usage', 'gpu_temp', 'gpu_power', 'igpu_usage', 'ram_usage', 'ram_used', 'eth_down', 'eth_up', 'wifi_down', 'wifi_up'].forEach(k => {
         const v = getVal(k);
         if (v !== null && v !== '—') recordSparkValue(k, v);
       });
@@ -4582,6 +4627,7 @@
       'CPU Sıcaklık': 'CPU Temp',
       'CPU Kullanım': 'CPU Usage',
       'Frekans': 'Frequency',
+      'En Yoğun Çekirdek': 'Peak Core Load',
       'En Sıcak Çekirdek': 'Hottest Core',
       'Güç Tüketimi': 'Power Draw',
       'GPU Sıcaklık': 'GPU Temp',
@@ -4830,6 +4876,7 @@
       }
 
       const verEl = document.getElementById('footer-app-version');
+      const updBadge = document.getElementById('footer-update-badge');
       if (verEl) {
         if (meta.version) verEl.textContent = meta.version;
         const isEn = window.currentLang === 'en';
@@ -4839,16 +4886,22 @@
           verEl.title = isEn
             ? `New version available (${meta.latestVersion || ''}) — Click to update`
             : `Yeni sürüm mevcut (${meta.latestVersion || ''}) — Güncellemek için tıklayın`;
+          if (updBadge) {
+            updBadge.classList.remove('hidden');
+            updBadge.textContent = isEn ? `⬆ Update (${meta.latestVersion || ''})` : `⬆ Güncelle (${meta.latestVersion || ''})`;
+          }
         } else if (meta.updateStatus === 'upToDate') {
           verEl.style.color = '#34d399';
           verEl.style.fontWeight = '600';
           verEl.title = isEn
             ? 'Up to date — Click to check again'
             : 'Uygulama güncel — Yeniden kontrol için tıklayın';
+          if (updBadge) updBadge.classList.add('hidden');
         } else {
           verEl.style.color = '#94a3b8';
           verEl.style.fontWeight = '400';
           verEl.title = isEn ? 'Check for updates' : 'Sürüm kontrolü yap';
+          if (updBadge) updBadge.classList.add('hidden');
         }
       }
 

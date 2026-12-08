@@ -141,6 +141,8 @@ public class LiveHardwareMonitor : IDisposable
         public float VramTotal = -1f;
         public float Hotspot = -1f;
         public float Power = -1f;
+        public float FanRpm = -1f;
+        public float FanPct = -1f;
     }
 
     private sealed class StorageReading
@@ -159,6 +161,7 @@ public class LiveHardwareMonitor : IDisposable
         public float CpuHotCore = -1f;
         public float CpuClock = -1f;
         public float CpuPower = -1f;
+        public float CpuMaxCoreLoad = -1f;
 
         public GpuReading? PrimaryGpu;
         public GpuReading? IntegratedGpu;
@@ -208,6 +211,7 @@ public class LiveHardwareMonitor : IDisposable
 
     private PerformanceCounter? _cpuPerfCounter;
     private PerformanceCounter? _cpuUtilityCounter;
+    private readonly List<PerformanceCounter> _cpuCoreCounters = new();
     private PerformanceCounter? _diskReadCounter;
     private PerformanceCounter? _diskWriteCounter;
     private readonly Dictionary<string, (PerformanceCounter Read, PerformanceCounter Write)> _perDriveIoCounters = new(StringComparer.OrdinalIgnoreCase);
@@ -280,6 +284,25 @@ public class LiveHardwareMonitor : IDisposable
             _ = _cpuUtilityCounter.NextValue();
         }
         catch { _cpuUtilityCounter = null; }
+
+        try
+        {
+            var procInfoCat = new PerformanceCounterCategory("Processor Information");
+            foreach (var inst in procInfoCat.GetInstanceNames())
+            {
+                if (inst.Contains(',') && !inst.EndsWith("_Total", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        var coreCtr = new PerformanceCounter("Processor Information", "% Processor Utility", inst, true);
+                        _ = coreCtr.NextValue();
+                        _cpuCoreCounters.Add(coreCtr);
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
 
         try
         {
@@ -557,6 +580,13 @@ public class LiveHardwareMonitor : IDisposable
                         if (s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) || snap.CpuPower < 0)
                             snap.CpuPower = val;
                     }
+                    else if (s.SensorType == SensorType.Load &&
+                             !s.Name.Contains("Total", StringComparison.OrdinalIgnoreCase) &&
+                             val >= 0f && val <= 100f)
+                    {
+                        if (val > snap.CpuMaxCoreLoad)
+                            snap.CpuMaxCoreLoad = val;
+                    }
                     else if (s.SensorType == SensorType.Voltage && val > 0.3f && val < 2.0f)
                     {
                         string vn = s.Name.ToLowerInvariant();
@@ -639,6 +669,17 @@ public class LiveHardwareMonitor : IDisposable
                         {
                             gpu.VramTotal = (float)Math.Round(val / 1024f, 0);
                         }
+                    }
+                    else if (s.SensorType == SensorType.Fan && val >= 0f && val < 10000f)
+                    {
+                        if (val > gpu.FanRpm)
+                            gpu.FanRpm = val;
+                    }
+                    else if (s.SensorType == SensorType.Control && val >= 0f && val <= 100f &&
+                             s.Name.Contains("Fan", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (val > gpu.FanPct)
+                            gpu.FanPct = val;
                     }
                 }
 
@@ -914,6 +955,15 @@ public class LiveHardwareMonitor : IDisposable
             dict["cpu_clock"] = cpuClock > 0
                 ? new SensorWebValue { Value = Math.Round(cpuClock).ToString(), Unit = "MHz", Percent = Math.Clamp(cpuClock / 5450f * 100, 0, 100) }
                 : NotAvailable();
+
+            float cpuMaxCoreLoad = (lhm != null && lhm.CpuMaxCoreLoad >= 0f) ? lhm.CpuMaxCoreLoad : GetWindowsMaxCoreLoad();
+            float safeMaxCore = cpuMaxCoreLoad >= 0f ? Math.Clamp(cpuMaxCoreLoad, 0f, 100f) : safeCpuUsage;
+            dict["cpu_max_core_load"] = new SensorWebValue
+            {
+                Value = Math.Round(safeMaxCore).ToString(),
+                Unit = "%",
+                Percent = safeMaxCore
+            };
 
             dict["cpu_hot_core"] = cpuHotCore >= 0
                 ? new SensorWebValue { Value = Math.Round(cpuHotCore).ToString(), Unit = "°C", Percent = Math.Clamp(cpuHotCore, 0, 100) }
@@ -1203,6 +1253,7 @@ public class LiveHardwareMonitor : IDisposable
             // ==================== 11. ROLLING HISTORY FOR SPARKLINES ====================
             if (cpuTemp >= 0) RecordHistoryPoint("cpu_temp", Math.Clamp(cpuTemp, 0, 100));
             RecordHistoryPoint("cpu_usage", safeCpuUsage);
+            RecordHistoryPoint("cpu_max_core_load", safeMaxCore);
             if (cpuPower > 0) RecordHistoryPoint("cpu_power", cpuPower);
             if (pGpu != null && pGpu.Temp >= 0) RecordHistoryPoint("gpu_temp", Math.Clamp(pGpu.Temp, 0, 100));
             if (pGpu != null && pGpu.Usage >= 0) RecordHistoryPoint("gpu_usage", pGpu.Usage);
@@ -1310,6 +1361,7 @@ public class LiveHardwareMonitor : IDisposable
             dict[$"{prefix}_hotspot"] = NotAvailable();
             dict[$"{prefix}_power"] = NotAvailable();
             dict[$"{prefix}_mem_clock"] = NotAvailable();
+            dict[$"{prefix}_fan_rpm"] = NotAvailable();
             return;
         }
 
@@ -1358,6 +1410,15 @@ public class LiveHardwareMonitor : IDisposable
 
         dict[$"{prefix}_mem_clock"] = gpu.MemClock > 0
             ? new SensorWebValue { Value = Math.Round(gpu.MemClock).ToString(), Unit = "MHz", Percent = Math.Clamp(gpu.MemClock / 16000f * 100, 0, 100) }
+            : NotAvailable();
+
+        dict[$"{prefix}_fan_rpm"] = gpu.FanRpm >= 0
+            ? new SensorWebValue
+            {
+                Value = Math.Round(gpu.FanRpm).ToString(),
+                Unit = "RPM",
+                Percent = gpu.FanPct >= 0 ? Math.Clamp(gpu.FanPct, 0, 100) : Math.Clamp(gpu.FanRpm / 3500f * 100, 0, 100)
+            }
             : NotAvailable();
     }
 
@@ -1528,6 +1589,7 @@ public class LiveHardwareMonitor : IDisposable
             string foundPart = "";
             string ddrType = "";
             int foundSpeed = 0;
+            long smbiosTotalMb = 0;
 
             int pos = 8;
             while (pos + 4 < raw.Length)
@@ -1558,8 +1620,18 @@ public class LiveHardwareMonitor : IDisposable
                 if (type == 17 && len >= 27)
                 {
                     ushort size = BitConverter.ToUInt16(raw, pos + 12);
-                    if (size > 0)
+                    if (size > 0 && size != 0xFFFF)
                     {
+                        if (size == 0x7FFF && len >= 32)
+                        {
+                            uint extMb = BitConverter.ToUInt32(raw, pos + 28) & 0x7FFFFFFFu;
+                            smbiosTotalMb += extMb;
+                        }
+                        else if ((size & 0x8000) == 0)
+                        {
+                            smbiosTotalMb += size;
+                        }
+
                         byte memType = raw[pos + 18];
                         ushort speed = BitConverter.ToUInt16(raw, pos + 21);
                         byte mfgIdx = raw[pos + 23];
@@ -1601,6 +1673,8 @@ public class LiveHardwareMonitor : IDisposable
 
             if (foundSpeed > 0)
                 _detectedRamSpeedMts = foundSpeed;
+            if (smbiosTotalMb >= 1024)
+                totalGb = (int)Math.Round(smbiosTotalMb / 1024.0);
 
             string capSuffix = totalGb > 0
                 ? (!string.IsNullOrEmpty(ddrType) ? $"({totalGb} GB {ddrType})" : $"({totalGb} GB)")
@@ -2159,6 +2233,22 @@ public class LiveHardwareMonitor : IDisposable
         return result;
     }
 
+    private float GetWindowsMaxCoreLoad()
+    {
+        if (_cpuCoreCounters.Count == 0) return -1f;
+        float maxVal = -1f;
+        foreach (var ctr in _cpuCoreCounters)
+        {
+            try
+            {
+                float v = ctr.NextValue();
+                if (v > maxVal) maxVal = v;
+            }
+            catch { }
+        }
+        return maxVal >= 0f ? Math.Clamp((float)Math.Round(maxVal), 0f, 100f) : -1f;
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -2167,6 +2257,11 @@ public class LiveHardwareMonitor : IDisposable
         _timer.Dispose();
         try { _cpuPerfCounter?.Dispose(); } catch { }
         try { _cpuUtilityCounter?.Dispose(); } catch { }
+        foreach (var coreCtr in _cpuCoreCounters)
+        {
+            try { coreCtr.Dispose(); } catch { }
+        }
+        _cpuCoreCounters.Clear();
         try { _diskReadCounter?.Dispose(); } catch { }
         try { _diskWriteCounter?.Dispose(); } catch { }
         foreach (var pair in _perDriveIoCounters.Values)

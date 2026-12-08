@@ -1,13 +1,28 @@
-# ⚡ CorePulse v1.4.1 - Maintenance & Direct Release Verification / Bakım & Doğrudan Sürüm Yayını Doğrulaması
+# ⚡ CorePulse v1.5.0 - Card Symmetry, Live Tray Temperature, Top Processes & Game Auto-HUD / Kart Standardizasyonu, Canlı Tepsi Sıcaklığı, Süreç İzleyici & Oyun Otomatik HUD
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.4.1 Sürüm Notları:**  
-Yerel derleme + doğrudan GitHub Release yayın akışı ve repo bazlı izole PAT kimlik doğrulaması doğrulama sürümüdür; `v1.4.0` ile gelen **Her Zaman Üstte / Saydam / Tıklama Geçirgen Overlay HUD**, **CSV Telemetri Kaydı**, **300 Örnekli Canlı Grafik Modalı**, **Oturum Tepe (Min/Max) Takibi**, **Gerçek Kart Sıcaklık/Ses Alarmları**, **Dinamik Fan (5+) & Disk (3–6) Keşfi**, **Örnekleme Hızı Ayarı** ve **JSON Profil Dışa/İçe Aktar** özelliklerinin tamamını içerir.
+**CorePulse v1.5.0 Sürüm Notları:**  
+CPU kartının simetri ve metrik düzeni GPU kartıyla eşitlendi (**En Yoğun Çekirdek %** + alt sağ **Güç Tüketimi**); **Canlı Sistem Tepsisi Sıcaklık İkonu**, **En Çok Kaynak Kullanan İlk 5 İşlem Modalı**, **Oyun / Uygulama Otomatik HUD & Polling Hızı Otomasyonu**, **Tek Tıkla Oturum Özeti Kopyalama**, **SMBIOS Fiziksel RAM Kapasitesi** ve çoklu iyileştirme/hata düzeltmesi eklendi.
 
-#### ✨ Yeni Özellikler & Düzeltmeler:
+#### ✨ v1.5.0 Yenilikleri & Düzeltmeleri:
+* **CPU Kartı Standardizasyonu & Canlı En Yoğun Çekirdek (`%`):**
+  * Tekrarlanan `CPU VCore` değeri CPU kartından kaldırıldı (anakart voltaj kartında kalmaya devam eder) ve **`Güç Tüketimi` (`W`)** GPU kartıyla simetrik biçimde sağ alt kutuya taşındı.
+  * Frekans çubuğunun altında canlı **`En Yoğun Çekirdek` (`cpu_max_core_load` — `%`)** barı eklendi (tüm mantıksal/fiziksel çekirdek yüklerinin maksimumunu gösterir).
+* **Canlı Sistem Tepsisi Sıcaklık İkonu (`Logo` / `CPU °C` / `GPU °C`):**
+  * Özelleştir → Ayarlar sekmesinden veya sistem tepsisi sağ tık menüsünden görev çubuğunda renk kodlu **16×16 canlı CPU/GPU sıcaklık sayısı** gösterilebilir.
+* **En Çok CPU / RAM Kullanan İlk 5 İşlem Modalı (`📋`) & Hızlı RAM Temizliği (`⚡`):**
+  * CPU ve RAM kart başlıklarına **İlk 5 İşlem Modalı** (`📋`), RAM kart başlığına ise tek tık **Standby Bellek Temizle** (`⚡`) kısayolu eklendi; GPU başlığına ise canlı **GPU Fan Devri (`🌀 RPM`)** rozeti eklendi.
+* **Oyun / Uygulama Otomatik HUD & Polling Otomasyonu:**
+  * Ayarlar sekmesinden tanımlanan `.exe` süreçleri (ör. `cs2.exe`) çalıştığında seçilen özel HUD otomatik olarak **Sabitlenmiş + Saydam Overlay** olarak açılır ve sensör yenileme hızı **`500 ms`** moduna geçer; oyun kapandığında otomatik geri alınır.
+* **Tek Tıkla Oturum Özeti Raporu (`📋`), SMBIOS RAM & Hata Düzeltmeleri:**
+  * Grafik modalı ve Ayarlar sekmesinden donanım + Min/Max özet raporu Markdown olarak panoya kopyalanabilir; kart altındaki trend çubuklarına hızlı tepe sıfırlama (`↺`) ve yeni sürüm uyarısı için belirgin alt **⬆ Güncelle** rozeti eklendi.
+  * SMBIOS Type 17 ile RAM başlığında gerçek toplam modül kapasitesi (`64 GB DDR5` gibi, OS ayrılmış kesinti olmadan) hesaplanır.
+  * Mini sparkline şeritleri her zaman son **60** ölçümü gösterirken genişletilebilir grafik modalı **300** örneği korur; dinamik eklenen `3.–6.` disk kartlarına sürükle-bırak ve tam TR/EN yerelleştirmesi bağlandı; Kart Ayarları ve Özel Dashboard modalları İngilizceye çevrildi.
+
+#### ✨ Önceki Öne Çıkan Özellikler (v1.4.x):
 * **Overlay HUD Kontrolleri (Pin, Saydamlık & Tıklama Geçirgenlik):**
   * Pop-out HUD pencere başlığına **📌 Her Zaman Üstte**, **◐ Saydamlık (%100–%55)** ve **👻 Tıklama Geçirgen Overlay** butonları eklendi (DWM katmanlı mod — WebView2 ile tam uyumlu).
   * Kilitli overlay pencereleri üst çubuktan, Özelleştir → Ayarlar sekmesinden veya sistem tepsisinden tek tıkla geri açılabilir.
@@ -47,10 +62,25 @@ Yerel derleme + doğrudan GitHub Release yayın akışı ve repo bazlı izole PA
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.4.1 Release Notes:**  
-Maintenance release verifying the local build + direct GitHub Release publishing pipeline and repo-scoped PAT isolation; includes all `v1.4.0` features (**Pin / Opacity / Click-Through Overlay HUDs**, **CSV Telemetry Logger**, **300-Sample Expandable Live Chart Modal**, **Session Peak Tracker**, **Live Card Threshold & Audio Alerts**, **Dynamic Fan (5+) & Storage (3–6) Discovery**, **Configurable Polling Rate**, and **JSON Profile Export/Import**) along with all stability and localization fixes.
+**CorePulse v1.5.0 Release Notes:**  
+Standardizes the CPU card symmetrically with the GPU card (replacing duplicate `CPU VCore` and restoring **`Power Draw`** to the bottom-right tile while adding live **`Peak Core Load (%)`**), and introduces **Live System Tray Temperature Icon**, **Top 5 CPU/RAM Processes Modal**, **Game/App Auto-HUD & Polling Automation**, **One-Click Session Summary Copy**, **SMBIOS Physical RAM Capacity**, plus sparkline/D&D/localization fixes.
 
-#### ✨ New Features & Fixes:
+#### ✨ What's New in v1.5.0:
+* **CPU Card Symmetry & Live Peak Core Load (`%`):**
+  * Removed duplicate `CPU VCore` from the CPU card (kept inside Motherboard Voltages) and moved **`Power Draw` (`W`)** back to the bottom-right tile to mirror the GPU card layout.
+  * Added live **`Peak Core Load` (`cpu_max_core_load` — `%`)** bar beneath CPU Clock Frequency.
+* **Live System Tray Temperature Icon (`Logo` / `CPU °C` / `GPU °C`):**
+  * Switchable in Settings or from the system tray menu to display a crisp color-coded **16×16 live numeric temperature badge** in the Windows taskbar tray.
+* **Top 5 CPU / RAM Processes Modal (`📋`) & Quick Standby Purge (`⚡`):**
+  * Added **Top 5 Processes** modal buttons to CPU & RAM headers, one-click **⚡ Standby RAM Purge** to the RAM header, and a live **`🌀 GPU Fan RPM`** pill to the GPU header.
+* **Game / App Auto-HUD & Polling Automation:**
+  * Configure `.exe` process rules in Settings to automatically launch a pinned HUD overlay and boost polling rate (e.g., `500 ms`) when a matched game starts, restoring seamlessly when it exits.
+* **One-Click Session Summary (`📋`), SMBIOS RAM & Bug Fixes:**
+  * Copy a Markdown hardware + Min/Max telemetry report directly from the Chart Detail modal or Settings tab; added a quick peak reset (`↺`) icon on sparkline strips and a promoted footer **`⬆ Update`** pill when a new version is detected.
+  * Computes physical RAM capacity via SMBIOS Type 17 (e.g., `64 GB DDR5` instead of OS-reserved `63 GB`).
+  * Scoped mini sparklines to the latest **60** samples while preserving **300** samples in the detail chart modal; wired drag-and-drop, default slot mapping, and TR/EN localization for dynamic drives `3–6` plus Card Config & Custom Dashboard modals.
+
+#### ✨ Previous Highlights (v1.4.x):
 * **Overlay HUD Controls (Pin, Opacity & Click-Through):**
   * Added **📌 Always on Top**, **◐ Opacity (100%–55%)**, and **👻 Click-Through Overlay** controls directly on pop-out HUD title bars using DWM-layered composition (compatible with WebView2 HWND rendering).
   * Click-through HUDs can be unlocked anytime from the top header pill, Settings tab, or system tray menu.
@@ -87,5 +117,5 @@ Maintenance release verifying the local build + direct GitHub Release publishing
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.4.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.4.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.5.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.5.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

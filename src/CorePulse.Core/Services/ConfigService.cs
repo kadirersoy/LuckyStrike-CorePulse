@@ -31,6 +31,8 @@ public class ConfigService
                     settings.AutoStandbyFreeThresholdPercent = Math.Clamp(settings.AutoStandbyFreeThresholdPercent, 1, 50);
                     settings.Language = string.Equals(settings.Language, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "tr";
                     settings.PollingIntervalMs = NormalizePollingInterval(settings.PollingIntervalMs);
+                    settings.TrayIconMode = NormalizeTrayIconMode(settings.TrayIconMode);
+                    settings.GameHudRules ??= new List<GameHudRule>();
                     return settings;
                 }
             }
@@ -71,5 +73,12 @@ public class ConfigService
             <= 3500 => 2000,
             _ => 5000
         };
+    }
+
+    public static string NormalizeTrayIconMode(string? mode)
+    {
+        if (string.Equals(mode, "cpu_temp", StringComparison.OrdinalIgnoreCase)) return "cpu_temp";
+        if (string.Equals(mode, "gpu_temp", StringComparison.OrdinalIgnoreCase)) return "gpu_temp";
+        return "logo";
     }
 }
