@@ -1,11 +1,11 @@
-# ⚡ CorePulse v1.4.0 - Overlay HUD, CSV Logger, Peak Tracker, Live Charts & Bug Fixes / Overlay HUD, CSV Kayıt, Tepe Takibi & Kapsamlı İyileştirmeler
+# ⚡ CorePulse v1.4.1 - Maintenance & Direct Release Verification / Bakım & Doğrudan Sürüm Yayını Doğrulaması
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v1.4.0 Sürüm Notları:**  
-Büyük özellik ve kararlılık güncellemesi: **Her Zaman Üstte / Saydam / Tıklama Geçirgen Overlay HUD**, **CSV Telemetri Kaydı**, **300 Örnekli Genişletilebilir Canlı Grafik Modalı**, **Oturum Tepe (Min/Max) Takibi**, **Gerçek Kart Sıcaklık/Ses Alarmları**, **Dinamik Fan (5+) & Disk (3–6) Keşfi**, **Örnekleme Hızı Ayarı**, **JSON Profil Dışa/İçe Aktar**, modüler `css/app.css` + `js/features.js` mimarisi ve tespit edilen indirme/HUD/ping/lokalizasyon hatalarının tamamı düzeltildi.
+**CorePulse v1.4.1 Sürüm Notları:**  
+Yerel derleme + doğrudan GitHub Release yayın akışı ve repo bazlı izole PAT kimlik doğrulaması doğrulama sürümüdür; `v1.4.0` ile gelen **Her Zaman Üstte / Saydam / Tıklama Geçirgen Overlay HUD**, **CSV Telemetri Kaydı**, **300 Örnekli Canlı Grafik Modalı**, **Oturum Tepe (Min/Max) Takibi**, **Gerçek Kart Sıcaklık/Ses Alarmları**, **Dinamik Fan (5+) & Disk (3–6) Keşfi**, **Örnekleme Hızı Ayarı** ve **JSON Profil Dışa/İçe Aktar** özelliklerinin tamamını içerir.
 
 #### ✨ Yeni Özellikler & Düzeltmeler:
 * **Overlay HUD Kontrolleri (Pin, Saydamlık & Tıklama Geçirgenlik):**
@@ -47,8 +47,8 @@ Büyük özellik ve kararlılık güncellemesi: **Her Zaman Üstte / Saydam / T�
 
 ### 🇬🇧 English Description
 
-**CorePulse v1.4.0 Release Notes:**  
-Major feature & stability release adding **Pin / Opacity / Click-Through Overlay HUDs**, **CSV Telemetry Logger**, **300-Sample Expandable Live Chart Modal**, **Session Peak (Min/Max) Tracker**, **Live Card Threshold & Audio Alerts**, **Dynamic Fan (5+) & Storage (3–6) Discovery**, **Configurable Polling Rate**, **JSON Profile Export/Import**, modular `css/app.css` + `js/features.js` extraction, and fixes for every audited bug.
+**CorePulse v1.4.1 Release Notes:**  
+Maintenance release verifying the local build + direct GitHub Release publishing pipeline and repo-scoped PAT isolation; includes all `v1.4.0` features (**Pin / Opacity / Click-Through Overlay HUDs**, **CSV Telemetry Logger**, **300-Sample Expandable Live Chart Modal**, **Session Peak Tracker**, **Live Card Threshold & Audio Alerts**, **Dynamic Fan (5+) & Storage (3–6) Discovery**, **Configurable Polling Rate**, and **JSON Profile Export/Import**) along with all stability and localization fixes.
 
 #### ✨ New Features & Fixes:
 * **Overlay HUD Controls (Pin, Opacity & Click-Through):**
@@ -87,5 +87,5 @@ Major feature & stability release adding **Pin / Opacity / Click-Through Overlay
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v1.4.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v1.4.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v1.4.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v1.4.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

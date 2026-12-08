@@ -734,7 +734,7 @@
   window.exportCorePulseProfile = function () {
     const payload = {
       schema: 'corepulse-profile-v1',
-      version: '1.4.0',
+      version: '1.4.1',
       exportedAt: new Date().toISOString(),
       language: window.currentLang || 'tr',
       standardLayout: localStorage.getItem('corepulse_std_layout_v6') || null,
