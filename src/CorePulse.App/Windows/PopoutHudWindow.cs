@@ -222,7 +222,7 @@ public sealed class PopoutHudWindow : Window
                 {
                     bool avail = sv.Value != "—" && sv.Value != "--";
                     string txt = string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}";
-                    gauge.UpdateValue(txt, sv.Percent, null, avail);
+                    gauge.UpdateValue(txt, sv.Percent, null, avail, ColorGradeHelper.GetBrushForSensor(key, sv));
                 };
             }
             else if (_config.Style == "bars")
@@ -237,7 +237,7 @@ public sealed class PopoutHudWindow : Window
                 {
                     bool avail = sv.Value != "—" && sv.Value != "--";
                     string txt = string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}";
-                    bar.UpdateValue(txt, sv.Percent, avail);
+                    bar.UpdateValue(txt, sv.Percent, avail, ColorGradeHelper.GetBrushForSensor(key, sv));
                 };
             }
             else
@@ -252,7 +252,7 @@ public sealed class PopoutHudWindow : Window
                 {
                     bool avail = sv.Value != "—" && sv.Value != "--";
                     string txt = string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}";
-                    tile.UpdateValue(txt, sv.Percent, avail);
+                    tile.UpdateValue(txt, sv.Percent, avail, ColorGradeHelper.GetBrushForSensor(key, sv));
                 };
             }
         }

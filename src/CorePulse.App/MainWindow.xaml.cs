@@ -903,7 +903,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() =>
         {
             var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "v2.0.0";
+            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "v2.0.1";
             FooterVersionBtn.Content = verText;
 
             if (_lastUpdateResult is { Success: true } ur)
@@ -972,7 +972,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 0, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 1, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SyncFooterMeta();
         }

@@ -119,12 +119,12 @@ public sealed class CircularGauge : Border
             _labelText.Text = label;
     }
 
-    public void UpdateValue(string displayValue, double percent, string? subText = null, bool isAvailable = true)
+    public void UpdateValue(string displayValue, double percent, string? subText = null, bool isAvailable = true, SolidColorBrush? overrideBrush = null)
     {
         string primary = isAvailable && !string.IsNullOrWhiteSpace(displayValue) ? displayValue : "—";
         double clampedPct = isAvailable ? Math.Clamp(percent, 0, 100) : 0;
         int pctBucket = (int)Math.Round(clampedPct);
-        var brush = ColorGradeHelper.GetGradeBrush(clampedPct, !isAvailable);
+        var brush = overrideBrush ?? ColorGradeHelper.GetGradeBrush(clampedPct, !isAvailable);
 
         if (_lastPrimary != primary)
         {

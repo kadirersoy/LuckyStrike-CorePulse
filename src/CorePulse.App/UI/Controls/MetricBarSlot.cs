@@ -119,12 +119,12 @@ public sealed class MetricBarSlot : Border
             _labelText.Text = label;
     }
 
-    public void UpdateValue(string displayValue, double percent, bool isAvailable = true)
+    public void UpdateValue(string displayValue, double percent, bool isAvailable = true, SolidColorBrush? overrideBrush = null)
     {
         string text = isAvailable && !string.IsNullOrWhiteSpace(displayValue) ? displayValue : "—";
         double pct = isAvailable ? Math.Clamp(percent, 0, 100) : 0;
         int bucket = (int)Math.Round(pct);
-        var brush = ColorGradeHelper.GetGradeBrush(pct, !isAvailable);
+        var brush = overrideBrush ?? ColorGradeHelper.GetGradeBrush(pct, !isAvailable);
 
         if (_lastValue != text)
         {

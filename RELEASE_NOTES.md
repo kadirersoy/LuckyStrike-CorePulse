@@ -1,11 +1,19 @@
-# ⚡ CorePulse v2.0.0 - Pure Native WPF Architecture (Zero Chromium / 100% Offline), Time-Based History & Rolling Logger / Saf WPF Mimarisi (%100 Çevrimdışı), Zaman Bazlı Geçmiş & Döngüsel Hata Logu
+# ⚡ CorePulse v2.0.1 - Hardware-Semantic Color Grading / Donanım Anlamına Göre Akıllı Renklendirme
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v2.0.0 Sürüm Notları:**  
-Arayüz katmanı tamamen **Saf C# + WPF** mimarisine taşındı: **WebView2 / Chromium alt süreçleri ve CDN bağımlılıkları tamamen kaldırıldı**. Uygulama artık tek süreç olarak **%100 çevrimdışı** çalışır, gizli/arka plan modunda neredeyse sıfır CPU kullanır ve RAM tüketimini dramatik biçimde düşürür; ayrıca **1–120 dk ayarlanabilir tarihsel veri penceresi**, **2 MB × 2 döngüsel hata logu** ve I/O optimizasyonları eklendi.
+**CorePulse v2.0.1 Sürüm Notları:**  
+Tüm sensörlerin genel yüzdeye göre kırmızı/sarı gösterilmesi yerine her donanım türünün gerçek teknik çalışma aralığına ve risk yönüne göre anlamlı renklendirme (`ColorGradeHelper.GetBrushForSensor`) getirildi; `v2.0.0` ile gelen saf WPF (%100 offline) mimariyi ve tüm özellikleri içerir.
+
+#### 🎨 v2.0.1 Akıllı Renklendirme İyileştirmeleri:
+* **Bilgilendirici & Hız Metrikleri (Gereksiz Kırmızı Alarmı Kaldırıldı):**
+  * `CPU/GPU/Bellek Frekans`, `Bağlantı Kapasitesi (1 Gbps)` ve aktif ağ/disk I/O değerleri artık sabit camgöbeği/yeşil bilgi rengiyle gösterilir; kapalı/bağlı olmayan Wi-Fi durumu sessiz gri (`#94A3B8`) olur.
+* **Ters Yönlü Metrikler (Yüksek = İyi):**
+  * `Sürücü Sağlığı` (`>= %80` yeşil, `< %40` kırmızı), `Boş Bellek` (`>= %25` yeşil), `Kalan Disk Alanı` ve `Wi-Fi Sinyali` yüksek olduğunda yeşil, azaldığında uyarı rengine döner.
+* **ATX %5 Voltaj Toleransı & Bileşen Bazlı Sıcaklıklar:**
+  * `+12V / +5V / +3.3V` hatları ATX ±%5 toleransına göre, `CPU VCore / CPU SoC / DRAM Voltajı` modern masaüstü güvenli sınırlarına (ör. DDR5 EXPO `1.40 V`, Ryzen SoC `1.21 V` yeşil) göre, CPU/GPU/Hotspot/RAM/NVMe sıcaklıkları ise kendi gerçek kritik derecelerine göre renklendirilir.
 
 #### 🚀 v2.0.0 Mimari & Performans Yenilikleri:
 * **Saf C# + WPF (Sıfır Chromium / %100 Offline):**
@@ -82,8 +90,13 @@ Arayüz katmanı tamamen **Saf C# + WPF** mimarisine taşındı: **WebView2 / Ch
 
 ### 🇬🇧 English Description
 
-**CorePulse v2.0.0 Release Notes:**  
-Rebuilt the entire frontend layer in **Pure C# + WPF** — completely removing **WebView2 / Chromium child processes and external CDN dependencies**. CorePulse now runs 100% offline in a single lightweight native process, plus introduces **configurable time-based history (`1–120 min`, default `5 min`)**, a **2 MB × 2 rolling error logger**, and comprehensive CPU/RAM/disk optimizations.
+**CorePulse v2.0.1 Release Notes:**  
+Replaces generic percent-based coloring with hardware-semantic color grading (`ColorGradeHelper.GetBrushForSensor`) based on real operating tolerances and risk direction across all cards and Pop-out HUDs; includes the v2.0.0 Pure C# + WPF (100% offline) architecture.
+
+#### 🎨 v2.0.1 Semantic Color Improvements:
+* **Boost / Clock / Link Metrics:** CPU/GPU/RAM clocks, Gigabit link speeds, and throughput metrics no longer trigger red warnings; disconnected states display muted slate (`#94A3B8`).
+* **Inverted Health & Free Space Metrics:** SSD Health (`>= 80%` emerald, `< 40%` rose), Free RAM (`>= 25%` emerald), Drive Free Space, and Wi-Fi Signal color higher values green and low values amber/rose.
+* **ATX ±5% Voltage Tolerances & Component Temperatures:** `+12V / +5V / +3.3V` rails follow ATX ±5% windows, `CPU VCore / SoC / DRAM` follow modern desktop safe limits (e.g. DDR5 EXPO `1.40 V` and SoC `1.21 V` stay green), and each thermal zone uses its own real critical thresholds.
 
 #### 🚀 v2.0.0 Architecture & Performance Highlights:
 * **Pure C# + WPF (Zero Chromium / 100% Offline):**
@@ -157,5 +170,5 @@ Rebuilt the entire frontend layer in **Pure C# + WPF** — completely removing *
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v2.0.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v2.0.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v2.0.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v2.0.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

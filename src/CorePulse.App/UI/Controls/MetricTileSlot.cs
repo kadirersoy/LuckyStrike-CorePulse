@@ -56,10 +56,10 @@ public sealed class MetricTileSlot : Border
             _labelText.Text = label;
     }
 
-    public void UpdateValue(string displayValue, double percent = 25, bool isAvailable = true)
+    public void UpdateValue(string displayValue, double percent = 25, bool isAvailable = true, SolidColorBrush? overrideBrush = null)
     {
         string text = isAvailable && !string.IsNullOrWhiteSpace(displayValue) ? displayValue : "—";
-        var brush = ColorGradeHelper.GetGradeBrush(percent, !isAvailable);
+        var brush = overrideBrush ?? ColorGradeHelper.GetGradeBrush(percent, !isAvailable);
 
         if (_lastValue != text)
         {

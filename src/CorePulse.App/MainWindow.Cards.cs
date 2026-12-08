@@ -581,7 +581,7 @@ public partial class MainWindow
             {
                 _coolerFanBars[i].Visibility = Visibility.Visible;
                 _coolerFanBars[i].SetLabel(items[i].Name);
-                _coolerFanBars[i].UpdateValue(items[i].Display, items[i].Pct, true);
+                _coolerFanBars[i].UpdateValue(items[i].Display, items[i].Pct, true, ColorGradeHelper.GetCoolingFanBrush(items[i].Pct));
             }
             else
             {
@@ -769,32 +769,32 @@ public partial class MainWindow
     {
         if (!t.TryGetValue(key, out var sv) || sv.Value == "—" || sv.Value == "--")
         {
-            g.UpdateValue("—", 0, null, false);
+            g.UpdateValue("—", 0, null, false, ColorGradeHelper.MutedBrush);
             return;
         }
         string disp = sv.Unit == "%" ? $"%{sv.Value}" : (string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}");
-        g.UpdateValue(disp, sv.Percent, subText, true);
+        g.UpdateValue(disp, sv.Percent, subText, true, ColorGradeHelper.GetBrushForSensor(key, sv));
     }
 
     private static void UpdateBar(MetricBarSlot b, IReadOnlyDictionary<string, SensorWebValue> t, string key)
     {
         if (!t.TryGetValue(key, out var sv) || sv.Value == "—" || sv.Value == "--")
         {
-            b.UpdateValue("—", 0, false);
+            b.UpdateValue("—", 0, false, ColorGradeHelper.MutedBrush);
             return;
         }
         string disp = sv.Unit == "%" ? $"%{sv.Value}" : (string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}");
-        b.UpdateValue(disp, sv.Percent, true);
+        b.UpdateValue(disp, sv.Percent, true, ColorGradeHelper.GetBrushForSensor(key, sv));
     }
 
     private static void UpdateTile(MetricTileSlot tile, IReadOnlyDictionary<string, SensorWebValue> t, string key)
     {
         if (!t.TryGetValue(key, out var sv) || sv.Value == "—" || sv.Value == "--")
         {
-            tile.UpdateValue("—", 0, false);
+            tile.UpdateValue("—", 0, false, ColorGradeHelper.MutedBrush);
             return;
         }
         string disp = sv.Unit == "%" ? $"%{sv.Value}" : (string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}");
-        tile.UpdateValue(disp, sv.Percent, true);
+        tile.UpdateValue(disp, sv.Percent, true, ColorGradeHelper.GetBrushForSensor(key, sv));
     }
 }
