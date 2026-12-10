@@ -65,6 +65,40 @@ public static class WindowChromeHelper
     [DllImport("user32.dll")]
     private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
 
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    private static (double ScaleX, double ScaleY) GetEffectiveDpiScale(IntPtr hwnd, Window? win)
+    {
+        if (hwnd != IntPtr.Zero)
+        {
+            try
+            {
+                uint winDpi = GetDpiForWindow(hwnd);
+                if (winDpi >= 96)
+                {
+                    double s = winDpi / 96.0;
+                    return (s, s);
+                }
+            }
+            catch { }
+        }
+
+        if (win != null)
+        {
+            try
+            {
+                var dpi = VisualTreeHelper.GetDpi(win);
+                double sx = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+                double sy = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+                return (sx, sy);
+            }
+            catch { }
+        }
+
+        return (1.0, 1.0);
+    }
+
     private static IntPtr GetExStyle(IntPtr hwnd) =>
         IntPtr.Size == 8 ? GetWindowLongPtr64(hwnd, GWL_EXSTYLE) : new IntPtr(GetWindowLong32(hwnd, GWL_EXSTYLE));
 
@@ -102,9 +136,7 @@ public static class WindowChromeHelper
                 var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
                 if (GetMonitorInfo(monitor, ref info))
                 {
-                    var dpi = VisualTreeHelper.GetDpi(win);
-                    double sx = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
-                    double sy = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+                    var (sx, sy) = GetEffectiveDpiScale(helper.Handle, win);
                     double workDipW = Math.Max(floorW, (info.rcWork.Right - info.rcWork.Left) / sx);
                     double workDipH = Math.Max(floorH, (info.rcWork.Bottom - info.rcWork.Top) / sy);
                     targetMinW = Math.Min(targetMinW, workDipW);
@@ -144,14 +176,7 @@ public static class WindowChromeHelper
 
         if (targetWindow != null)
         {
-            double scaleX = 1.0, scaleY = 1.0;
-            try
-            {
-                var dpi = VisualTreeHelper.GetDpi(targetWindow);
-                if (dpi.DpiScaleX > 0) scaleX = dpi.DpiScaleX;
-                if (dpi.DpiScaleY > 0) scaleY = dpi.DpiScaleY;
-            }
-            catch { }
+            var (scaleX, scaleY) = GetEffectiveDpiScale(hwnd, targetWindow);
 
             if (targetWindow.MinWidth > 0 && !double.IsInfinity(targetWindow.MinWidth))
                 mmi.ptMinTrackSize.X = Math.Min(workW, (int)Math.Ceiling(targetWindow.MinWidth * scaleX));

@@ -1,11 +1,17 @@
-# ⚡ CorePulse v2.0.1 - Hardware-Semantic Color Grading / Donanım Anlamına Göre Akıllı Renklendirme
+# ⚡ CorePulse v2.0.2 - VRR/G-Sync Flicker Fix & PerMonitorV2 DPI / VRR/G-Sync Titreme Düzeltmesi & PerMonitorV2 DPI
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v2.0.1 Sürüm Notları:**  
-Tüm sensörlerin genel yüzdeye göre kırmızı/sarı gösterilmesi yerine her donanım türünün gerçek teknik çalışma aralığına ve risk yönüne göre anlamlı renklendirme (`ColorGradeHelper.GetBrushForSensor`) getirildi; `v2.0.0` ile gelen saf WPF (%100 offline) mimariyi ve tüm özellikleri içerir.
+**CorePulse v2.0.2 Sürüm Notları:**  
+Yüksek tazeleme hızlı VRR (G-Sync / FreeSync), QD-OLED ve farklı ölçekli çift monitörlü sistemlerde oluşan ekran titremesini (flicker) ve pencere geçiş sarsıntılarını kökten çözer.
+
+#### 🔧 v2.0.2 Düzeltmeleri:
+* **Yazılım Çizim Modu (`RenderMode.SoftwareOnly`) — VRR / G-Sync / MPO Titreme Giderimi:**
+  * Uygulama başlangıcında WPF'in DirectX 9Ex (MilCore) donanım swapchain açması engellendi (`RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly`); 1000 ms telemetri güncellemelerinde NVIDIA G-Sync (pencereli mod) ve Windows 11 DWM MPO ile oluşan FPS-tazeleme çakışması ortadan kaldırıldı (`PopoutHudWindow` saydamlık ve tıklama geçirgenlik modları dahil).
+* **Çoklu Monitör `PerMonitorV2` DPI Farkındalığı:**
+  * `app.manifest` içine `PerMonitorV2, PerMonitor` DPI farkındalığı eklendi ve `WindowChromeHelper` (`GetDpiForWindow` + `OnDpiChanged`) ile farklı ölçekli yatay/dikey monitörler arası sürükleme/tam ekran geçişleri pürüzsüzleştirildi.
 
 #### 🎨 v2.0.1 Akıllı Renklendirme İyileştirmeleri:
 * **Bilgilendirici & Hız Metrikleri (Gereksiz Kırmızı Alarmı Kaldırıldı):**
@@ -90,8 +96,14 @@ Tüm sensörlerin genel yüzdeye göre kırmızı/sarı gösterilmesi yerine her
 
 ### 🇬🇧 English Description
 
-**CorePulse v2.0.1 Release Notes:**  
-Replaces generic percent-based coloring with hardware-semantic color grading (`ColorGradeHelper.GetBrushForSensor`) based on real operating tolerances and risk direction across all cards and Pop-out HUDs; includes the v2.0.0 Pure C# + WPF (100% offline) architecture.
+**CorePulse v2.0.2 Release Notes:**  
+Eliminates VRR (G-Sync / FreeSync) and QD-OLED screen flicker on high-refresh systems and resolves mixed-DPI multi-monitor window scaling jitter.
+
+#### 🔧 v2.0.2 Fixes:
+* **WPF Software Rendering (`RenderMode.SoftwareOnly`):**
+  * Sets `RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly` on startup before any window initializes, avoiding DirectX 9Ex swapchain allocation and preventing NVIDIA windowed G-Sync / Windows 11 DWM MPO flicker during 1000 ms telemetry refreshes while preserving `WS_EX_LAYERED` / `WS_EX_TRANSPARENT` Pop-out HUD overlays.
+* **Multi-Monitor `PerMonitorV2` DPI Awareness:**
+  * Declared `PerMonitorV2, PerMonitor` in `app.manifest` and updated `WindowChromeHelper` (`GetDpiForWindow` + `OnDpiChanged`) for accurate work-area and minimum-track bounds across mixed-DPI horizontal/vertical monitors.
 
 #### 🎨 v2.0.1 Semantic Color Improvements:
 * **Boost / Clock / Link Metrics:** CPU/GPU/RAM clocks, Gigabit link speeds, and throughput metrics no longer trigger red warnings; disconnected states display muted slate (`#94A3B8`).
@@ -170,5 +182,5 @@ Replaces generic percent-based coloring with hardware-semantic color grading (`C
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v2.0.1_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v2.0.1_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v2.0.2_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v2.0.2_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

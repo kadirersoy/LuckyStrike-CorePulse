@@ -1,6 +1,8 @@
 ﻿using System.Linq;
 using System.Threading;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using CorePulse.Core.Services;
 using Microsoft.Win32;
 
@@ -22,6 +24,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
         DispatcherUnhandledException += (_, args) =>
         {

@@ -229,7 +229,7 @@
                                 Foreground="#94A3B8" FontFamily="Consolas" FontSize="10.5"
                                 Padding="2,0" Cursor="Hand"
                                 Click="FooterVersion_Click"
-                                Content="v2.0.1" />
+                                Content="v2.0.2" />
                         <TextBlock x:Name="FooterBrandSep" Text=" • " Foreground="#334155" FontSize="10.5" VerticalAlignment="Center" />
                         <TextBlock x:Name="FooterBrandText" Text="Powered by LuckyStrike" Foreground="#64748B" FontSize="10.5" VerticalAlignment="Center" />
                     </StackPanel>

@@ -312,6 +312,12 @@ public partial class MainWindow : Window
         WindowChromeHelper.ClampToCurrentMonitorWorkArea(this, reqW, reqH, FloorMinWidthDip, FloorMinHeightDip);
     }
 
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        SyncMinWindowSizeToZoom();
+    }
+
     // ==================== HEADER & FOOTER ACTIONS ====================
     private void AppHeader_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -903,7 +909,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() =>
         {
             var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "v2.0.1";
+            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "v2.0.2";
             FooterVersionBtn.Content = verText;
 
             if (_lastUpdateResult is { Success: true } ur)
@@ -972,7 +978,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 1, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 2, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SyncFooterMeta();
         }

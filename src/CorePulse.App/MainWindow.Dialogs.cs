@@ -351,7 +351,7 @@ public partial class MainWindow
     {
         if (_updateDialog != null) { _updateDialog.Activate(); return; }
 
-        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 1, 0);
+        var currentVer = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 2, 0);
         string currentVerText = $"v{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
         bool isMsi = UpdateService.IsMsiInstalled();
 
@@ -652,7 +652,7 @@ public partial class MainWindow
 
         var lines = new[]
         {
-            $"## CorePulse v2.0.1 — {T("Oturum Telemetri Özeti", "Session Telemetry Summary")}",
+            $"## CorePulse v2.0.2 — {T("Oturum Telemetri Özeti", "Session Telemetry Summary")}",
             $"- **CPU:** {Val("hw_cpu_name")} | {Val("cpu_temp")} | {Val("cpu_usage")} | {Val("cpu_clock")} | {Val("cpu_power")} (Peak: {Pk("cpu_temp", "°C")} / {Pk("cpu_power", "W")})",
             $"- **GPU:** {Val("hw_gpu_name")} | {Val("gpu_temp")} | {Val("gpu_usage")} | {Val("gpu_power")} (Peak: {Pk("gpu_temp", "°C")} / {Pk("gpu_power", "W")})",
             $"- **RAM:** {Val("hw_ram_name")} | {Val("ram_used")} / {Val("ram_usage")} | {Val("ram_temp")}",
