@@ -1,11 +1,26 @@
-# ⚡ CorePulse v2.0.2 - VRR/G-Sync Flicker Fix & PerMonitorV2 DPI / VRR/G-Sync Titreme Düzeltmesi & PerMonitorV2 DPI
+# ⚡ CorePulse v2.1.0 - Global Hotkeys, Benchmark Recorder, Placement Memory & Stability / Global Kısayollar, Benchmark Kaydı, Konum Hafızası & Kararlılık
 
 ---
 
 ### 🇹🇷 Türkçe Açıklama
 
-**CorePulse v2.0.2 Sürüm Notları:**  
-Yüksek tazeleme hızlı VRR (G-Sync / FreeSync), QD-OLED ve farklı ölçekli çift monitörlü sistemlerde oluşan ekran titremesini (flicker) ve pencere geçiş sarsıntılarını kökten çözer.
+**CorePulse v2.1.0 Sürüm Notları:**  
+Global oyun kısayolları (`Ctrl+Alt+H`, `Ctrl+Alt+U`, `F5`), Benchmark Test Oturumu kaydedicisi, son 20 oturum uyarı geçmişi, canlı `CPU %` / `RAM %` tepsi ikonları, kalıcı pencere & HUD konum hafızası, gelişmiş grafik eksen çizgileri, hata düzeltmeleri ve 72 testlik xUnit test paketi eklendi.
+
+#### ✨ v2.1.0 Yenilikleri & İyileştirmeleri:
+* **Global Kısayollar (`Win32 RegisterHotKey`) & `F5` Yenileme:**
+  * Oyunlardan veya tam ekran uygulamalardan çıkmadan **`Ctrl+Alt+H`** ile açık Pop-out HUD'ları gizleyip gösterebilir, **`Ctrl+Alt+U`** ile tıklama geçirgen (`👻`) overlay kilidini anında açabilirsiniz; ana pencerede **`F5`** ile anlık sensör okuma tetiklenir.
+* **Benchmark / Test Oturumu Kaydedici (`Başlat → Durdur`):**
+  * Ayarlar ve sistem tepsisi menüsünden başlatılıp durdurulabilen Benchmark oturumu; süre boyunca CPU, GPU ve RAM sıcaklık/yük/frekans/güç metriklerinin `Min / Ort / Max` değerlerini toplar ve durdurulduğunda Markdown raporunu tek tıkla panoya kopyalar.
+* **Canlı Sistem Tepsisi `CPU %` ve `RAM %` İkonları:**
+  * Mevcut `Logo / CPU °C / GPU °C` seçeneklerine renk kodlu canlı **`CPU %`** ve **`RAM %`** tepsi ikon modları eklendi.
+* **Kalıcı Pencere & Pop-Out HUD Konum Hafızası + Güvenli Ekran Sınırı:**
+  * Ana pencere ve açık Pop-out HUD'ların boyut, konum, saydamlık ve büyütme durumu kapatılırken kaydedilir; bağlı olmayan monitör koordinatlarına karşı sanal ekran sınırına güvenli biçimde kırpılır.
+* **Oturum Uyarı Geçmişi (Son 20 Eşik Aşımı) & Gelişmiş Grafik Eksenleri:**
+  * Ayarlar → Kartlar sekmesine son 20 kritik eşik aşımının zaman damgalı listesi (`Temizle` düğmeli), detaylı grafik penceresine ise yatay kesikli `Min/Mid/Max` kılavuz çizgileri + başlangıç/bitiş `HH:mm:ss` X ekseni saat etiketleri eklendi.
+  * Tüm modal pencerelere (`ChartDetailWindow`, `TopProcessesWindow`, `SettingsWindow`, `CustomHudEditorWindow`) **`Esc`** ile kapatma eklendi.
+* **Kararlılık Düzeltmeleri & xUnit Test Paketi:**
+  * `Save*Setting` çağrılarının `_appSettings` referansını ezmesi önlendi, `EvaluateGameHudRules` ve tepsi telemetrisi için iş parçacığı kilidi (`lock` / `volatile`) eklendi, İlk 5 İşlem ilerleme çubukları pencere boyutuna uyumlu Star kolonlara çevrildi, İngilizce moddaki eksik durum etiketleri yerelleştirildi ve **72** testlik `CorePulse.Tests` xUnit projesi eklendi.
 
 #### 🔧 v2.0.2 Düzeltmeleri:
 * **Yazılım Çizim Modu (`RenderMode.SoftwareOnly`) — VRR / G-Sync / MPO Titreme Giderimi:**
@@ -96,8 +111,22 @@ Yüksek tazeleme hızlı VRR (G-Sync / FreeSync), QD-OLED ve farklı ölçekli �
 
 ### 🇬🇧 English Description
 
-**CorePulse v2.0.2 Release Notes:**  
-Eliminates VRR (G-Sync / FreeSync) and QD-OLED screen flicker on high-refresh systems and resolves mixed-DPI multi-monitor window scaling jitter.
+**CorePulse v2.1.0 Release Notes:**  
+Introduces global Win32 hotkeys (`Ctrl+Alt+H`, `Ctrl+Alt+U`, `F5`), a Start→Stop Benchmark Session Recorder, Session Alert History (last 20 anomalies), live `CPU %` and `RAM %` tray icons, safe window & Pop-out HUD placement persistence, chart gridlines & timestamps, thread-safety/settings bugfixes, and a 72-test xUnit suite.
+
+#### ✨ v2.1.0 New Features & Improvements:
+* **Global Hotkeys (`Win32 RegisterHotKey`) & `F5` Instant Refresh:**
+  * Press **`Ctrl+Alt+H`** anywhere to toggle Pop-out HUD visibility or **`Ctrl+Alt+U`** to unlock click-through (`👻`) overlays without alt-tabbing out of games; press **`F5`** in the main window for an immediate sensor poll.
+* **Benchmark / Test Session Recorder (`Start → Stop`):**
+  * Toggleable from Settings and the system tray menu; records Min/Avg/Max CPU, GPU, and RAM metrics over the session and copies a clean Markdown benchmark report directly to the clipboard on stop.
+* **Extra Tray Icon Modes (`CPU %` & `RAM %`):**
+  * Extends `TrayIconMode` (`Logo / CPU °C / GPU °C`) with color-coded live **`CPU %`** and **`RAM %`** taskbar tray badges.
+* **Window & Pop-out HUD Placement Persistence:**
+  * Restores Main Window bounds/maximized state and per-HUD coordinates, size, and opacity safely clamped inside `VirtualScreen` bounds (with corner positioning fallback via `CustomHudConfig.Position`).
+* **Session Alert History, Chart Gridlines & `Esc` Modal Support:**
+  * Tracks the last 20 critical threshold breaches in Settings → Cards & Alerts (with Clear button), adds `Min/Mid/Max` horizontal dashed gridlines + `HH:mm:ss` start/end X-axis timestamps to `ChartDetailWindow`, and enables `Esc` to close all modal windows.
+* **Bugfixes & xUnit Test Suite:**
+  * Fixed `_appSettings` reference clobbering across `Save*Setting` methods, added thread-safety synchronization in game auto-HUD monitoring and background telemetry checks, converted `TopProcessesWindow` bars to proportional Star grid columns, localized remaining status fallback labels in `EN` mode, and added `tests/CorePulse.Tests` (72 passing tests).
 
 #### 🔧 v2.0.2 Fixes:
 * **WPF Software Rendering (`RenderMode.SoftwareOnly`):**
@@ -182,5 +211,5 @@ Eliminates VRR (G-Sync / FreeSync) and QD-OLED screen flicker on high-refresh sy
 ---
 
 ### 📦 İndirme / Downloads
-* **`CorePulse_v2.0.2_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
-* **`CorePulse_v2.0.2_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.
+* **`CorePulse_v2.1.0_Setup.msi`**: Standart Windows Kurulum Paketi / Full Windows Setup MSI.
+* **`CorePulse_v2.1.0_Portable.zip`**: Kurulum gerektirmeyen taşınabilir sürüm / Portable Standalone ZIP.

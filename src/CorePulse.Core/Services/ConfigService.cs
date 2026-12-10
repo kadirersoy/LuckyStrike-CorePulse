@@ -6,11 +6,18 @@ namespace CorePulse.Core.Services;
 
 public class ConfigService
 {
-    private static readonly string ConfigDir = Path.Combine(
+    private static readonly string DefaultConfigDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "CorePulse");
 
-    private static readonly string ConfigPath = Path.Combine(ConfigDir, "config.json");
+    private static readonly string DefaultConfigPath = Path.Combine(DefaultConfigDir, "config.json");
+
+    private readonly string _configPath;
+
+    public ConfigService(string? configPath = null)
+    {
+        _configPath = string.IsNullOrWhiteSpace(configPath) ? DefaultConfigPath : configPath;
+    }
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -22,9 +29,9 @@ public class ConfigService
     {
         try
         {
-            if (File.Exists(ConfigPath))
+            if (File.Exists(_configPath))
             {
-                var json = File.ReadAllText(ConfigPath);
+                var json = File.ReadAllText(_configPath);
                 var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
                 if (settings != null)
                 {
@@ -61,13 +68,14 @@ public class ConfigService
     {
         try
         {
-            if (!Directory.Exists(ConfigDir))
+            string? dir = Path.GetDirectoryName(_configPath);
+            if (!string.IsNullOrWhiteSpace(dir) && !Directory.Exists(dir))
             {
-                Directory.CreateDirectory(ConfigDir);
+                Directory.CreateDirectory(dir);
             }
 
             var json = JsonSerializer.Serialize(settings, JsonOptions);
-            File.WriteAllText(ConfigPath, json);
+            File.WriteAllText(_configPath, json);
         }
         catch (Exception ex)
         {
@@ -103,6 +111,8 @@ public class ConfigService
     {
         if (string.Equals(mode, "cpu_temp", StringComparison.OrdinalIgnoreCase)) return "cpu_temp";
         if (string.Equals(mode, "gpu_temp", StringComparison.OrdinalIgnoreCase)) return "gpu_temp";
+        if (string.Equals(mode, "cpu_usage", StringComparison.OrdinalIgnoreCase)) return "cpu_usage";
+        if (string.Equals(mode, "ram_usage", StringComparison.OrdinalIgnoreCase)) return "ram_usage";
         return "logo";
     }
 

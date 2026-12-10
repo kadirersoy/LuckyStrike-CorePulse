@@ -227,4 +227,77 @@ public static class WindowChromeHelper
             SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
         }
     }
+
+    public static void RestoreWindowPlacementSafely(
+        Window win,
+        double? left,
+        double? top,
+        double? width,
+        double? height,
+        bool isMaximized)
+    {
+        if (!width.HasValue || !height.HasValue || double.IsNaN(width.Value) || double.IsNaN(height.Value))
+            return;
+
+        double targetW = Math.Max(win.MinWidth > 0 ? win.MinWidth : 200, width.Value);
+        double targetH = Math.Max(win.MinHeight > 0 ? win.MinHeight : 140, height.Value);
+
+        double vLeft = SystemParameters.VirtualScreenLeft;
+        double vTop = SystemParameters.VirtualScreenTop;
+        double vWidth = Math.Max(320, SystemParameters.VirtualScreenWidth);
+        double vHeight = Math.Max(240, SystemParameters.VirtualScreenHeight);
+
+        targetW = Math.Min(targetW, vWidth);
+        targetH = Math.Min(targetH, vHeight);
+
+        win.Width = targetW;
+        win.Height = targetH;
+
+        if (left.HasValue && top.HasValue && !double.IsNaN(left.Value) && !double.IsNaN(top.Value))
+        {
+            double maxLeft = vLeft + vWidth - Math.Min(targetW, 120);
+            double maxTop = vTop + vHeight - Math.Min(targetH, 80);
+            win.Left = Math.Clamp(left.Value, vLeft, Math.Max(vLeft, maxLeft));
+            win.Top = Math.Clamp(top.Value, vTop, Math.Max(vTop, maxTop));
+            win.WindowStartupLocation = WindowStartupLocation.Manual;
+        }
+
+        if (isMaximized)
+        {
+            win.WindowState = WindowState.Maximized;
+        }
+    }
+
+    public static void ApplyHudCornerPosition(Window win, string? position)
+    {
+        var work = SystemParameters.WorkArea;
+        const double pad = 20;
+        double w = double.IsNaN(win.Width) || win.Width <= 0 ? 360 : win.Width;
+        double h = double.IsNaN(win.Height) || win.Height <= 0 ? 250 : win.Height;
+
+        win.WindowStartupLocation = WindowStartupLocation.Manual;
+        switch ((position ?? "top-right").ToLowerInvariant())
+        {
+            case "top-left":
+                win.Left = work.Left + pad;
+                win.Top = work.Top + pad;
+                break;
+            case "bottom-left":
+                win.Left = work.Left + pad;
+                win.Top = Math.Max(work.Top + pad, work.Bottom - h - pad);
+                break;
+            case "bottom-right":
+                win.Left = Math.Max(work.Left + pad, work.Right - w - pad);
+                win.Top = Math.Max(work.Top + pad, work.Bottom - h - pad);
+                break;
+            case "center":
+                win.Left = work.Left + Math.Max(0, (work.Width - w) / 2);
+                win.Top = work.Top + Math.Max(0, (work.Height - h) / 2);
+                break;
+            default: // top-right
+                win.Left = Math.Max(work.Left + pad, work.Right - w - pad);
+                win.Top = work.Top + pad;
+                break;
+        }
+    }
 }

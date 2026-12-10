@@ -9,6 +9,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CorePulse.Core", "src\CoreP
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CorePulse.App", "src\CorePulse.App\CorePulse.App.csproj", "{11A1E225-CB72-4BB5-9A4A-6DAB270B9375}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{B94A537E-85CA-4DC0-87BD-54E4C69F252E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CorePulse.Tests", "tests\CorePulse.Tests\CorePulse.Tests.csproj", "{2AE712C1-446B-49F7-977A-80E20ABA0A71}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -26,9 +30,14 @@ Global
 		{11A1E225-CB72-4BB5-9A4A-6DAB270B9375}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{11A1E225-CB72-4BB5-9A4A-6DAB270B9375}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{11A1E225-CB72-4BB5-9A4A-6DAB270B9375}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2AE712C1-446B-49F7-977A-80E20ABA0A71}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2AE712C1-446B-49F7-977A-80E20ABA0A71}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2AE712C1-446B-49F7-977A-80E20ABA0A71}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2AE712C1-446B-49F7-977A-80E20ABA0A71}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{72207963-BE75-41C8-B478-093A0693AE29} = {E59E44EA-61EA-4EAB-98B7-6AE5968E1899}
 		{11A1E225-CB72-4BB5-9A4A-6DAB270B9375} = {E59E44EA-61EA-4EAB-98B7-6AE5968E1899}
+		{2AE712C1-446B-49F7-977A-80E20ABA0A71} = {B94A537E-85CA-4DC0-87BD-54E4C69F252E}
 	EndGlobalSection
 EndGlobal

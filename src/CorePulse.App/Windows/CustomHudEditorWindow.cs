@@ -30,6 +30,7 @@ public sealed class CustomHudEditorWindow : Window
         Background = CreateFrozen(0x0D, 0x13, 0x1F);
         WindowChromeHelper.ApplyDarkFramelessChrome(this);
         SourceInitialized += (_, _) => WindowChromeHelper.AttachMinMaxHook(this);
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
 
         var rootBorder = new Border
         {

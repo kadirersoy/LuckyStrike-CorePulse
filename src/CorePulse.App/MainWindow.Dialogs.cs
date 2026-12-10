@@ -130,13 +130,30 @@ public partial class MainWindow
 
             string curTrayMode = _appSettings.TrayIconMode ?? "logo";
             var itemTrayModeMenu = new MenuItem { Header = T("🌡️ Tepsi İkonu", "🌡️ Tray Icon") };
-            foreach (var (mKey, mLabel) in new[] { ("logo", "CorePulse Logo"), ("cpu_temp", T("Canlı CPU Sıcaklık (°C)", "Live CPU Temp (°C)")), ("gpu_temp", T("Canlı GPU Sıcaklık (°C)", "Live GPU Temp (°C)")) })
+            foreach (var (mKey, mLabel) in new[]
+            {
+                ("logo", "CorePulse Logo"),
+                ("cpu_temp", T("Canlı CPU Sıcaklık (°C)", "Live CPU Temp (°C)")),
+                ("gpu_temp", T("Canlı GPU Sıcaklık (°C)", "Live GPU Temp (°C)")),
+                ("cpu_usage", T("Canlı CPU Kullanım (%)", "Live CPU Usage (%)")),
+                ("ram_usage", T("Canlı RAM Kullanım (%)", "Live RAM Usage (%)"))
+            })
             {
                 string sm = mKey;
                 var mi = new MenuItem { Header = mLabel, IsCheckable = true, IsChecked = string.Equals(curTrayMode, sm, StringComparison.OrdinalIgnoreCase) };
                 mi.Click += (_, _) => SaveTrayIconModeSetting(sm);
                 itemTrayModeMenu.Items.Add(mi);
             }
+
+            var itemBench = new MenuItem
+            {
+                Header = _benchmarkRunning
+                    ? T("⏹️ Benchmark Oturumunu Durdur & Raporla", "⏹️ Stop Benchmark & Copy Report")
+                    : T("⏱️ Benchmark Oturumu Başlat", "⏱️ Start Benchmark Session"),
+                IsCheckable = true,
+                IsChecked = _benchmarkRunning
+            };
+            itemBench.Click += (_, _) => ToggleBenchmarkSession();
 
             bool startWithWin = _appSettings.StartWithWindows;
             var itemStartup = new MenuItem
@@ -174,6 +191,7 @@ public partial class MainWindow
             menu.Items.Add(itemPollingMenu);
             menu.Items.Add(itemRetMenu);
             menu.Items.Add(itemTrayModeMenu);
+            menu.Items.Add(itemBench);
             menu.Items.Add(itemStartup);
             menu.Items.Add(itemLogs);
             menu.Items.Add(new Separator());
@@ -652,7 +670,7 @@ public partial class MainWindow
 
         var lines = new[]
         {
-            $"## CorePulse v2.0.2 — {T("Oturum Telemetri Özeti", "Session Telemetry Summary")}",
+            $"## CorePulse v2.1.0 — {T("Oturum Telemetri Özeti", "Session Telemetry Summary")}",
             $"- **CPU:** {Val("hw_cpu_name")} | {Val("cpu_temp")} | {Val("cpu_usage")} | {Val("cpu_clock")} | {Val("cpu_power")} (Peak: {Pk("cpu_temp", "°C")} / {Pk("cpu_power", "W")})",
             $"- **GPU:** {Val("hw_gpu_name")} | {Val("gpu_temp")} | {Val("gpu_usage")} | {Val("gpu_power")} (Peak: {Pk("gpu_temp", "°C")} / {Pk("gpu_power", "W")})",
             $"- **RAM:** {Val("hw_ram_name")} | {Val("ram_used")} / {Val("ram_usage")} | {Val("ram_temp")}",

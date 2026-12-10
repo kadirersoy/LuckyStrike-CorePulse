@@ -30,6 +30,7 @@ public sealed class HardwareCardControl : Border
 
     private int _spanMode = 1;
     private DateTime _lastAlertBeepUtc = DateTime.MinValue;
+    private DateTime _lastAlertEventUtc = DateTime.MinValue;
 
     public string CardId { get; }
     public float CriticalThreshold { get; set; } = 85f;
@@ -38,6 +39,7 @@ public sealed class HardwareCardControl : Border
     public event Action<HardwareCardControl, int>? SpanChanged;
     public event Action<HardwareCardControl, int>? MoveRequested;
     public event Action<HardwareCardControl>? SettingsRequested;
+    public event Action<string, double, float>? AlertTriggered;
 
     public HardwareCardControl(string cardId, string categoryTitle, string modelTitle)
     {
@@ -254,13 +256,18 @@ public sealed class HardwareCardControl : Border
 
     public void EvaluateAlert(double? primaryMetricValue)
     {
-        bool triggered = AudioAlertEnabled &&
-                         primaryMetricValue.HasValue &&
-                         primaryMetricValue.Value >= CriticalThreshold;
+        bool breached = primaryMetricValue.HasValue && primaryMetricValue.Value >= CriticalThreshold;
+        bool triggered = AudioAlertEnabled && breached;
 
         var desiredBorder = triggered ? CardAlertBorder : CardBorder;
         if (BorderBrush != desiredBorder)
             BorderBrush = desiredBorder;
+
+        if (breached && primaryMetricValue.HasValue && (DateTime.UtcNow - _lastAlertEventUtc).TotalSeconds >= 15)
+        {
+            _lastAlertEventUtc = DateTime.UtcNow;
+            AlertTriggered?.Invoke(CardId, primaryMetricValue.Value, CriticalThreshold);
+        }
 
         if (triggered && (DateTime.UtcNow - _lastAlertBeepUtc).TotalSeconds >= 15)
         {

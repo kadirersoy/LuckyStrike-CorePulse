@@ -144,6 +144,7 @@ public sealed class TopProcessesWindow : Window
         _pollTimer.Tick += (_, _) => _ = PollAsync();
         _pollTimer.Start();
         Closed += (_, _) => _pollTimer.Stop();
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
     }
 
     private void UpdateTabs()
@@ -284,16 +285,26 @@ public sealed class TopProcessesWindow : Window
                 Margin = new Thickness(0, 6, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Stretch
             };
-            var trackGrid = new Grid();
-            trackGrid.Children.Add(track);
-            trackGrid.Children.Add(new Border
+            var fillGrid = new Grid
+            {
+                Margin = new Thickness(0, 6, 0, 0),
+                Height = 4,
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            fillGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.5, barPct), GridUnitType.Star) });
+            fillGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.0, 100.0 - barPct), GridUnitType.Star) });
+            var fillBar = new Border
             {
                 Height = 4,
                 CornerRadius = new CornerRadius(2),
-                Background = ColorGradeHelper.EmeraldBrush,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Width = 440 * (barPct / 100.0)
-            });
+                Background = ColorGradeHelper.EmeraldBrush
+            };
+            Grid.SetColumn(fillBar, 0);
+            fillGrid.Children.Add(fillBar);
+
+            var trackGrid = new Grid();
+            trackGrid.Children.Add(track);
+            trackGrid.Children.Add(fillGrid);
 
             sp.Children.Add(row);
             sp.Children.Add(trackGrid);

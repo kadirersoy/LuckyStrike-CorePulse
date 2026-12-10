@@ -31,12 +31,25 @@ public partial class MainWindow : Window
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool ChangeWindowMessageFilterEx(IntPtr hWnd, uint msg, uint action, IntPtr changeInfo);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
     private const int WM_NCLBUTTONDOWN = 0xA1;
     private const int HTCAPTION = 0x2;
     private const int WM_GETMINMAXINFO = 0x0024;
+    private const int WM_HOTKEY = 0x0312;
     private const int WM_QUERYENDSESSION = 0x0011;
     private const int WM_ENDSESSION = 0x0016;
     private const uint MSGFLT_ALLOW = 1;
+    private const uint MOD_ALT = 0x0001;
+    private const uint MOD_CONTROL = 0x0002;
+    private const uint VK_H = 0x48;
+    private const uint VK_U = 0x55;
+    private const int HOTKEY_TOGGLE_HUD = 9001;
+    private const int HOTKEY_UNLOCK_HUD = 9002;
 
     private const double BaseMinWidthDip = 360.0;
     private const double BaseMinHeightDip = 440.0;
@@ -49,16 +62,23 @@ public partial class MainWindow : Window
     private readonly TelemetryCsvLogger _csvLogger = new();
     private readonly ProcessMonitorService _processMonitor = new();
     private readonly System.Timers.Timer _gameWatcherTimer;
+    private readonly object _gameWatcherLock = new();
     private readonly HashSet<string> _activeGameDashboards = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<PopoutHudWindow> _openPopouts = new();
     private readonly DispatcherTimer _toastTimer;
+    private readonly List<AlertHistoryEntry> _alertHistory = new();
+    private readonly object _benchmarkLock = new();
+    private readonly BenchmarkSessionState _benchmarkSession = new();
 
     private AppSettings _appSettings;
     private Dictionary<string, CardLayoutSetting>? _editSnapshot;
     private NativeTrayIcon? _trayIcon;
     private UpdateCheckResult? _lastUpdateResult;
     private IReadOnlyDictionary<string, SensorWebValue>? _lastTelemetrySnapshot;
+    private IntPtr _hotkeysRegisteredHwnd;
     private int? _preGamePollingMs;
+    private volatile int _openPopoutCount;
+    private volatile bool _benchmarkRunning;
     private bool _isMonitorSubscribed;
     private bool _isExplicitExit;
     private bool _isEditMode;
@@ -71,6 +91,11 @@ public partial class MainWindow : Window
 
         _appSettings = _configService.LoadSettings();
         Loc.CurrentLang = _appSettings.Language;
+
+        if (_appSettings.MainWindowPlacement is { } wp)
+        {
+            WindowChromeHelper.RestoreWindowPlacementSafely(this, wp.Left, wp.Top, wp.Width, wp.Height, wp.IsMaximized);
+        }
 
         _liveMonitor = new LiveHardwareMonitor();
         _liveMonitor.LogAction = msg => RollingFileLogger.Warn(msg);
@@ -145,6 +170,18 @@ public partial class MainWindow : Window
             _trayIcon.LeftClicked += () => ShowAndRestoreWindow();
             _trayIcon.RightClicked += () => ShowTrayContextMenu();
         }
+
+        if (_hotkeysRegisteredHwnd != hwnd)
+        {
+            if (_hotkeysRegisteredHwnd != IntPtr.Zero)
+            {
+                UnregisterHotKey(_hotkeysRegisteredHwnd, HOTKEY_TOGGLE_HUD);
+                UnregisterHotKey(_hotkeysRegisteredHwnd, HOTKEY_UNLOCK_HUD);
+            }
+            RegisterHotKey(hwnd, HOTKEY_TOGGLE_HUD, MOD_CONTROL | MOD_ALT, VK_H);
+            RegisterHotKey(hwnd, HOTKEY_UNLOCK_HUD, MOD_CONTROL | MOD_ALT, VK_U);
+            _hotkeysRegisteredHwnd = hwnd;
+        }
     }
 
     private string GetTrayTooltipText() => _appSettings.AutoStandbyCleanEnabled
@@ -162,7 +199,8 @@ public partial class MainWindow : Window
         }
 
         bool shouldRun = IsVisible ||
-                         _openPopouts.Count > 0 ||
+                         _openPopoutCount > 0 ||
+                         _benchmarkRunning ||
                          _appSettings.BackgroundTelemetryEnabled ||
                          !string.Equals(_appSettings.TrayIconMode, "logo", StringComparison.OrdinalIgnoreCase);
 
@@ -189,26 +227,40 @@ public partial class MainWindow : Window
                     Dispatcher.BeginInvoke(SyncFooterMeta);
             }
 
+            if (_benchmarkRunning)
+            {
+                RecordBenchmarkSample(telemetry);
+            }
+
             string trayMode = _appSettings.TrayIconMode ?? "logo";
             if (!string.Equals(trayMode, "logo", StringComparison.OrdinalIgnoreCase) && _trayIcon != null)
             {
-                string key = string.Equals(trayMode, "gpu_temp", StringComparison.OrdinalIgnoreCase) ? "gpu_temp" : "cpu_temp";
-                string label = key == "gpu_temp" ? "GPU" : "CPU";
-                int? tempInt = null;
-                if (telemetry.TryGetValue(key, out var tv) &&
-                    double.TryParse(tv.Value?.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out double parsedTemp))
+                string modeNorm = ConfigService.NormalizeTrayIconMode(trayMode);
+                bool isPct = modeNorm is "cpu_usage" or "ram_usage";
+                string key = modeNorm;
+                string label = modeNorm switch
                 {
-                    tempInt = (int)Math.Round(parsedTemp);
+                    "gpu_temp" => "GPU",
+                    "cpu_usage" => "CPU",
+                    "ram_usage" => "RAM",
+                    _ => "CPU"
+                };
+                string unit = isPct ? "%" : "°C";
+                int? numInt = null;
+                if (telemetry.TryGetValue(key, out var tv) &&
+                    double.TryParse(tv.Value?.Replace("%", "").Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out double parsedNum))
+                {
+                    numInt = (int)Math.Round(parsedNum);
                 }
                 Dispatcher.BeginInvoke(() =>
                 {
-                    _trayIcon?.UpdateDynamicNumberIcon(tempInt);
-                    _trayIcon?.UpdateTooltip(tempInt.HasValue ? $"CorePulse • {label}: {tempInt}°C" : $"CorePulse • {label}: —");
+                    _trayIcon?.UpdateDynamicNumberIcon(numInt, isPct);
+                    _trayIcon?.UpdateTooltip(numInt.HasValue ? $"CorePulse • {label}: {numInt}{unit}" : $"CorePulse • {label}: —");
                 });
             }
 
             // Gizliyken ve açık HUD yoksa UI çizim/dispatch yükünü tamamen atla!
-            if (!IsVisible && _openPopouts.Count == 0)
+            if (!IsVisible && _openPopoutCount == 0)
                 return;
 
             Dispatcher.BeginInvoke(() =>
@@ -240,6 +292,20 @@ public partial class MainWindow : Window
         else if (_trayIcon != null && NativeTrayIcon.WM_TASKBARCREATED != 0 && msg == (int)NativeTrayIcon.WM_TASKBARCREATED)
         {
             _trayIcon.Recreate();
+        }
+        else if (msg == WM_HOTKEY)
+        {
+            int id = wParam.ToInt32();
+            if (id == HOTKEY_TOGGLE_HUD)
+            {
+                TogglePopoutHudsVisibility();
+                handled = true;
+            }
+            else if (id == HOTKEY_UNLOCK_HUD)
+            {
+                UnlockAllClickThroughPopouts();
+                handled = true;
+            }
         }
         else if (msg == WM_QUERYENDSESSION)
         {
@@ -277,6 +343,12 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             ApplyZoom(1.0, saveToConfig: true);
+        }
+        else if (e.Key == Key.F5)
+        {
+            e.Handled = true;
+            _ = Task.Run(() => _liveMonitor.CollectAndBroadcast());
+            ShowToast(T("Sensörler yenilendi ✓", "Sensors refreshed ✓"));
         }
     }
 
@@ -413,10 +485,14 @@ public partial class MainWindow : Window
             _csvLogger,
             _allStandardCards,
             ctCount,
+            _alertHistory,
+            () => _benchmarkRunning,
             SavePollingIntervalSetting,
             SaveHistoryRetentionSetting,
             SaveTrayIconModeSetting,
             ToggleCsvLogging,
+            ToggleBenchmarkSession,
+            ClearAlertHistory,
             CopySessionSummaryToClipboard,
             ResetSessionPeaks,
             UnlockAllClickThroughPopouts,
@@ -580,17 +656,22 @@ public partial class MainWindow : Window
         var cfg = _appSettings.CustomHuds.FirstOrDefault(h => string.Equals(h.Id, hudId, StringComparison.OrdinalIgnoreCase));
         if (cfg == null) return;
 
-        var pop = new PopoutHudWindow(cfg, autoPin);
+        var pop = new PopoutHudWindow(cfg, autoPin, updatedCfg =>
+        {
+            _configService.SaveSettings(_appSettings);
+        });
         if (Icon != null) pop.Icon = Icon;
         pop.ClickThroughChanged += (_, _) => SyncFooterMeta();
         pop.Closed += (_, _) =>
         {
             _openPopouts.Remove(pop);
+            _openPopoutCount = _openPopouts.Count;
             SyncFooterMeta();
             UpdateMonitorRunningState();
         };
 
         _openPopouts.Add(pop);
+        _openPopoutCount = _openPopouts.Count;
         pop.Show();
         if (_lastTelemetrySnapshot != null) pop.UpdateTelemetry(_lastTelemetrySnapshot);
         UpdateMonitorRunningState();
@@ -699,7 +780,6 @@ public partial class MainWindow : Window
     private void SaveAutoStandbySettings(bool enabled, int thresholdPercent, bool notifyToast = true)
     {
         int clamped = Math.Clamp(thresholdPercent, AutoStandbyCleanerService.MinThresholdPercent, AutoStandbyCleanerService.MaxThresholdPercent);
-        _appSettings = _configService.LoadSettings();
         _appSettings.AutoStandbyCleanEnabled = enabled;
         _appSettings.AutoStandbyFreeThresholdPercent = clamped;
         _configService.SaveSettings(_appSettings);
@@ -716,7 +796,6 @@ public partial class MainWindow : Window
 
     private void SaveStartWithWindowsSetting(bool enabled)
     {
-        _appSettings = _configService.LoadSettings();
         _appSettings.StartWithWindows = enabled;
         _configService.SaveSettings(_appSettings);
         WindowsStartupService.SyncWithSetting(enabled);
@@ -725,7 +804,6 @@ public partial class MainWindow : Window
 
     private void SaveBackgroundTelemetrySetting(bool enabled)
     {
-        _appSettings = _configService.LoadSettings();
         _appSettings.BackgroundTelemetryEnabled = enabled;
         _configService.SaveSettings(_appSettings);
         UpdateMonitorRunningState();
@@ -735,7 +813,6 @@ public partial class MainWindow : Window
     private void SavePollingIntervalSetting(int intervalMs)
     {
         int normalized = ConfigService.NormalizePollingInterval(intervalMs);
-        _appSettings = _configService.LoadSettings();
         _appSettings.PollingIntervalMs = normalized;
         _configService.SaveSettings(_appSettings);
         _liveMonitor.SetPollingInterval(normalized);
@@ -747,7 +824,6 @@ public partial class MainWindow : Window
     private void SaveHistoryRetentionSetting(int minutes)
     {
         int normalized = ConfigService.NormalizeHistoryRetentionMinutes(minutes);
-        _appSettings = _configService.LoadSettings();
         _appSettings.HistoryRetentionMinutes = normalized;
         _configService.SaveSettings(_appSettings);
         _liveMonitor.SetHistoryRetentionMinutes(normalized);
@@ -757,7 +833,6 @@ public partial class MainWindow : Window
     private void SaveTrayIconModeSetting(string mode)
     {
         string normalized = ConfigService.NormalizeTrayIconMode(mode);
-        _appSettings = _configService.LoadSettings();
         _appSettings.TrayIconMode = normalized;
         _configService.SaveSettings(_appSettings);
 
@@ -773,8 +848,10 @@ public partial class MainWindow : Window
 
     private void SaveGameHudRules(List<GameHudRule> rules)
     {
-        _appSettings = _configService.LoadSettings();
-        _appSettings.GameHudRules = rules ?? new List<GameHudRule>();
+        lock (_gameWatcherLock)
+        {
+            _appSettings.GameHudRules = rules ?? new List<GameHudRule>();
+        }
         _configService.SaveSettings(_appSettings);
         SyncGameWatcherTimer();
         ShowToast(T("Oyun / uygulama HUD kuralları kaydedildi ✓", "Game / app HUD rules saved ✓"));
@@ -782,9 +859,19 @@ public partial class MainWindow : Window
 
     private void SyncGameWatcherTimer()
     {
-        bool hasEnabled = _appSettings.GameHudRules.Any(r => r.Enabled && !string.IsNullOrWhiteSpace(r.ProcessName));
-        if (hasEnabled && !_isExplicitExit) { if (!_gameWatcherTimer.Enabled) _gameWatcherTimer.Start(); }
-        else { if (_gameWatcherTimer.Enabled) _gameWatcherTimer.Stop(); _activeGameDashboards.Clear(); RestorePreGamePollingIfNeeded(); }
+        bool hasEnabled;
+        lock (_gameWatcherLock)
+        {
+            hasEnabled = _appSettings.GameHudRules.Any(r => r.Enabled && !string.IsNullOrWhiteSpace(r.ProcessName));
+            if (!hasEnabled || _isExplicitExit)
+            {
+                if (_gameWatcherTimer.Enabled) _gameWatcherTimer.Stop();
+                _activeGameDashboards.Clear();
+                RestorePreGamePollingIfNeeded();
+                return;
+            }
+        }
+        if (!_gameWatcherTimer.Enabled) _gameWatcherTimer.Start();
     }
 
     private void RestorePreGamePollingIfNeeded()
@@ -800,7 +887,13 @@ public partial class MainWindow : Window
     private void EvaluateGameHudRules()
     {
         if (_isExplicitExit) return;
-        var rules = _appSettings.GameHudRules.Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.ProcessName) && !string.IsNullOrWhiteSpace(r.DashboardId)).ToList();
+        List<GameHudRule> rules;
+        lock (_gameWatcherLock)
+        {
+            rules = _appSettings.GameHudRules
+                .Where(r => r.Enabled && !string.IsNullOrWhiteSpace(r.ProcessName) && !string.IsNullOrWhiteSpace(r.DashboardId))
+                .ToList();
+        }
         if (rules.Count == 0) return;
 
         var running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -829,19 +922,27 @@ public partial class MainWindow : Window
             }
         }
 
-        if (matched.Count > 0 && boostTarget.HasValue)
+        List<string> toOpen;
+        List<string> toClose;
+        lock (_gameWatcherLock)
         {
-            _preGamePollingMs ??= _liveMonitor.PollingIntervalMs;
-            if (_liveMonitor.PollingIntervalMs != boostTarget.Value) _liveMonitor.SetPollingInterval(boostTarget.Value);
+            if (matched.Count > 0 && boostTarget.HasValue)
+            {
+                _preGamePollingMs ??= _liveMonitor.PollingIntervalMs;
+                if (_liveMonitor.PollingIntervalMs != boostTarget.Value) _liveMonitor.SetPollingInterval(boostTarget.Value);
+            }
+            else
+            {
+                RestorePreGamePollingIfNeeded();
+            }
+
+            toOpen = matched.Except(_activeGameDashboards).ToList();
+            toClose = _activeGameDashboards.Except(matched).ToList();
+            if (toOpen.Count == 0 && toClose.Count == 0) return;
+
+            _activeGameDashboards.Clear();
+            foreach (var d in matched) _activeGameDashboards.Add(d);
         }
-        else RestorePreGamePollingIfNeeded();
-
-        var toOpen = matched.Except(_activeGameDashboards).ToList();
-        var toClose = _activeGameDashboards.Except(matched).ToList();
-        if (toOpen.Count == 0 && toClose.Count == 0) return;
-
-        _activeGameDashboards.Clear();
-        foreach (var d in matched) _activeGameDashboards.Add(d);
 
         Dispatcher.BeginInvoke(() =>
         {
@@ -909,7 +1010,7 @@ public partial class MainWindow : Window
         Dispatcher.BeginInvoke(() =>
         {
             var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
-            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "v2.0.2";
+            string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}" : "v2.1.0";
             FooterVersionBtn.Content = verText;
 
             if (_lastUpdateResult is { Success: true } ur)
@@ -978,7 +1079,7 @@ public partial class MainWindow : Window
         try
         {
             await Task.Delay(2000).ConfigureAwait(false);
-            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 0, 2, 0);
+            var ver = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(2, 1, 0, 0);
             _lastUpdateResult = await UpdateService.CheckLatestReleaseAsync(ver).ConfigureAwait(false);
             SyncFooterMeta();
         }
@@ -1005,6 +1106,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        SaveMainWindowPlacement();
         if (!_isExplicitExit)
         {
             e.Cancel = true;
@@ -1013,11 +1115,123 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SaveMainWindowPlacement()
+    {
+        try
+        {
+            if (double.IsNaN(Width) || double.IsNaN(Height) || Width <= 0 || Height <= 0)
+                return;
+
+            bool isMax = WindowState == WindowState.Maximized;
+            var rect = isMax && RestoreBounds != Rect.Empty && !double.IsNaN(RestoreBounds.Width)
+                ? RestoreBounds
+                : new Rect(Left, Top, Width, Height);
+
+            if (double.IsNaN(rect.Left) || double.IsNaN(rect.Top) || rect.Width <= 0 || rect.Height <= 0)
+                return;
+
+            _appSettings.MainWindowPlacement = new WindowPlacement
+            {
+                Left = rect.Left,
+                Top = rect.Top,
+                Width = rect.Width,
+                Height = rect.Height,
+                IsMaximized = isMax
+            };
+            _configService.SaveSettings(_appSettings);
+        }
+        catch { }
+    }
+
+    private void TogglePopoutHudsVisibility()
+    {
+        if (_openPopouts.Count == 0)
+        {
+            if (_appSettings.CustomHuds.Count > 0)
+            {
+                OpenPopoutHud(_appSettings.CustomHuds[0].Id, autoPin: false);
+                ShowToast(T("Özel HUD açıldı (Ctrl+Alt+H)", "Custom HUD opened (Ctrl+Alt+H)"));
+            }
+            return;
+        }
+
+        bool anyVisible = _openPopouts.Any(w => w.IsVisible);
+        foreach (var w in _openPopouts.ToList())
+        {
+            if (anyVisible) w.Hide();
+            else w.Show();
+        }
+        ShowToast(anyVisible
+            ? T("HUD pencereleri gizlendi (Ctrl+Alt+H)", "HUD overlays hidden (Ctrl+Alt+H)")
+            : T("HUD pencereleri gösterildi (Ctrl+Alt+H)", "HUD overlays shown (Ctrl+Alt+H)"));
+    }
+
+    private void OnCardAlertTriggered(string cardId, double value, float threshold)
+    {
+        _alertHistory.Insert(0, new AlertHistoryEntry(DateTime.Now, cardId, value, threshold));
+        if (_alertHistory.Count > 20)
+            _alertHistory.RemoveRange(20, _alertHistory.Count - 20);
+    }
+
+    private void ClearAlertHistory()
+    {
+        _alertHistory.Clear();
+        ShowToast(T("Uyarı geçmişi temizlendi ✓", "Alert history cleared ✓"));
+    }
+
+    private void ToggleBenchmarkSession()
+    {
+        if (!_benchmarkRunning)
+        {
+            lock (_benchmarkLock) _benchmarkSession.Reset();
+            _benchmarkRunning = true;
+            UpdateMonitorRunningState();
+            SyncFooterMeta();
+            ShowToast(T("⏱️ Benchmark oturumu başlatıldı", "⏱️ Benchmark session started"));
+            return;
+        }
+
+        _benchmarkRunning = false;
+        UpdateMonitorRunningState();
+        SyncFooterMeta();
+
+        string report;
+        lock (_benchmarkLock)
+        {
+            report = _benchmarkSession.BuildMarkdownReport();
+        }
+
+        try
+        {
+            Clipboard.SetText(report);
+            ShowToast(T("📋 Benchmark raporu panoya kopyalandı ✓", "📋 Benchmark report copied to clipboard ✓"));
+        }
+        catch (Exception ex)
+        {
+            RollingFileLogger.Warn($"Benchmark raporu kopyalama uyarısı: {ex.Message}");
+        }
+    }
+
+    private void RecordBenchmarkSample(IReadOnlyDictionary<string, SensorWebValue> t)
+    {
+        lock (_benchmarkLock)
+        {
+            _benchmarkSession.Record(t);
+        }
+    }
+
     private void RealExitApplication(bool forceProcessExit = false)
     {
         _isExplicitExit = true;
         try
         {
+            SaveMainWindowPlacement();
+            if (_hotkeysRegisteredHwnd != IntPtr.Zero)
+            {
+                UnregisterHotKey(_hotkeysRegisteredHwnd, HOTKEY_TOGGLE_HUD);
+                UnregisterHotKey(_hotkeysRegisteredHwnd, HOTKEY_UNLOCK_HUD);
+                _hotkeysRegisteredHwnd = IntPtr.Zero;
+            }
             _gameWatcherTimer.Stop();
             _gameWatcherTimer.Dispose();
             foreach (var p in _openPopouts.ToList()) { try { p.Close(); } catch { } }
@@ -1033,5 +1247,106 @@ public partial class MainWindow : Window
         catch { }
 
         if (forceProcessExit) Environment.Exit(0);
+    }
+
+    public sealed record AlertHistoryEntry(DateTime Timestamp, string CardId, double Value, float Threshold);
+
+    private sealed class MetricAccumulator
+    {
+        public int Count;
+        public double Min = double.MaxValue;
+        public double Max = double.MinValue;
+        public double Sum;
+
+        public void Add(double val)
+        {
+            Count++;
+            if (val < Min) Min = val;
+            if (val > Max) Max = val;
+            Sum += val;
+        }
+
+        public void Reset()
+        {
+            Count = 0;
+            Min = double.MaxValue;
+            Max = double.MinValue;
+            Sum = 0;
+        }
+
+        public string FormatRow(string label, string unit, string fmt = "F1")
+        {
+            if (Count == 0) return string.Empty;
+            double avg = Sum / Count;
+            return $"| {label} | {Min.ToString(fmt, CultureInfo.InvariantCulture)} {unit} | {avg.ToString(fmt, CultureInfo.InvariantCulture)} {unit} | {Max.ToString(fmt, CultureInfo.InvariantCulture)} {unit} |";
+        }
+    }
+
+    private sealed class BenchmarkSessionState
+    {
+        private DateTime _started = DateTime.Now;
+        private int _samples;
+        private readonly MetricAccumulator _cpuTemp = new();
+        private readonly MetricAccumulator _cpuLoad = new();
+        private readonly MetricAccumulator _cpuClock = new();
+        private readonly MetricAccumulator _cpuPower = new();
+        private readonly MetricAccumulator _gpuTemp = new();
+        private readonly MetricAccumulator _gpuLoad = new();
+        private readonly MetricAccumulator _gpuPower = new();
+        private readonly MetricAccumulator _ramLoad = new();
+
+        public void Reset()
+        {
+            _started = DateTime.Now;
+            _samples = 0;
+            _cpuTemp.Reset(); _cpuLoad.Reset(); _cpuClock.Reset(); _cpuPower.Reset();
+            _gpuTemp.Reset(); _gpuLoad.Reset(); _gpuPower.Reset(); _ramLoad.Reset();
+        }
+
+        public void Record(IReadOnlyDictionary<string, SensorWebValue> t)
+        {
+            _samples++;
+            TryAdd(t, "cpu_temp", _cpuTemp);
+            TryAdd(t, "cpu_usage", _cpuLoad);
+            TryAdd(t, "cpu_clock", _cpuClock);
+            TryAdd(t, "cpu_power", _cpuPower);
+            TryAdd(t, "gpu_temp", _gpuTemp);
+            TryAdd(t, "gpu_usage", _gpuLoad);
+            TryAdd(t, "gpu_power", _gpuPower);
+            TryAdd(t, "ram_usage", _ramLoad);
+        }
+
+        private static void TryAdd(IReadOnlyDictionary<string, SensorWebValue> t, string key, MetricAccumulator acc)
+        {
+            if (t.TryGetValue(key, out var sv) && sv.Value != "—" && sv.Value != "--")
+            {
+                string clean = sv.Value.Trim().Replace("%", "").Replace(',', '.');
+                if (double.TryParse(clean, NumberStyles.Any, CultureInfo.InvariantCulture, out double d))
+                    acc.Add(d);
+            }
+        }
+
+        public string BuildMarkdownReport()
+        {
+            var elapsed = DateTime.Now - _started;
+            var lines = new List<string>
+            {
+                $"## CorePulse v2.1.0 — {Loc.T("Benchmark / Test Oturumu Raporu", "Benchmark Session Report")}",
+                $"- **{Loc.T("Süre", "Duration")}:** {elapsed:hh\\:mm\\:ss} ({_samples} {Loc.T("örnek", "samples")})",
+                "",
+                $"| {Loc.T("Metrik", "Metric")} | Min | {Loc.T("Ort", "Avg")} | Max |",
+                "|---|---:|---:|---:|"
+            };
+            void AddIfAny(string line) { if (!string.IsNullOrEmpty(line)) lines.Add(line); }
+            AddIfAny(_cpuTemp.FormatRow("CPU Temp", "°C"));
+            AddIfAny(_cpuLoad.FormatRow("CPU Load", "%"));
+            AddIfAny(_cpuClock.FormatRow("CPU Clock", "MHz", "F0"));
+            AddIfAny(_cpuPower.FormatRow("CPU Power", "W"));
+            AddIfAny(_gpuTemp.FormatRow("GPU Temp", "°C"));
+            AddIfAny(_gpuLoad.FormatRow("GPU Load", "%"));
+            AddIfAny(_gpuPower.FormatRow("GPU Power", "W"));
+            AddIfAny(_ramLoad.FormatRow("RAM Load", "%"));
+            return string.Join(Environment.NewLine, lines);
+        }
     }
 }

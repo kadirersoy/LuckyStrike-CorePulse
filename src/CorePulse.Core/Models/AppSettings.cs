@@ -38,7 +38,20 @@ public class CustomHudConfig
     public string Style { get; set; } = "dials"; // dials | bars | compact
     public string Position { get; set; } = "top-right";
     public double Opacity { get; set; } = 1.0;
+    public double? Left { get; set; }
+    public double? Top { get; set; }
+    public double? Width { get; set; }
+    public double? Height { get; set; }
     public List<string> SensorKeys { get; set; } = new();
+}
+
+public sealed class WindowPlacement
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public bool IsMaximized { get; set; }
 }
 
 public class AppSettings
@@ -55,6 +68,7 @@ public class AppSettings
     public bool BackgroundTelemetryEnabled { get; set; } = false;
     public string Language { get; set; } = "tr";
     public string TrayIconMode { get; set; } = "logo";
+    public WindowPlacement? MainWindowPlacement { get; set; }
     public List<GameHudRule> GameHudRules { get; set; } = new();
     public List<SensorConfigEntry> SensorConfigs { get; set; } = new();
     public Dictionary<string, CardLayoutSetting> CardSettings { get; set; } = new();

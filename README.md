@@ -70,8 +70,8 @@ You can download the latest release from the official **[GitHub Releases](https:
 
 | Paket / Package | Dosya / File | Açıklama / Description |
 | :--- | :--- | :--- |
-| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v2.0.2_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
-| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v2.0.2_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
+| **Windows Kurulum Paketi** / Setup MSI | `CorePulse_v2.1.0_Setup.msi` | Başlat menüsü ve masaüstü kısayolları ile tam sistem kurulumu.<br>Full installation with Start Menu and desktop shortcuts. |
+| **Taşınabilir Sürüm** / Portable ZIP | `CorePulse_v2.1.0_Portable.zip` | Kurulum gerektirmeden ZIP'ten çıkarıp doğrudan çalıştırılabilir.<br>Self-contained standalone archive, runs without installation. |
 
 > [!TIP]
 > 🇹🇷 **Yönetici Yetkisi:** Anakart üzerindeki fan devirleri (RPM), pompa hızı ve VRM/Hotspot sıcaklıkları gibi donanım düzeyindeki (Ring 0) sensörlerin okunabilmesi için uygulamanın **Yönetici Olarak Çalıştır** (Run as Administrator) yetkisiyle açılması önerilir.  
@@ -135,10 +135,11 @@ CorePulse/
 ├── docs/images/                  # Dokümantasyon ve README ekran görüntüleri / Screenshots
 ├── installer/                    # Yerel MSI kurulum çıktısı / Local MSI Output
 ├── portable/                     # Yerel Portable ZIP ve açık test sürümü / Local Portable Output
-├── src/                          # Proje kaynak kodları / Source Code (.NET 8 C# + WebView2)
+├── src/                          # Proje kaynak kodları / Source Code (.NET 8 C# + Pure WPF)
 │   ├── CorePulse.App/            # Modern UI, Pencere Yönetimi ve Sistem Tepsisi
 │   └── CorePulse.Core/           # Win32 & LibreHardwareMonitor Canlı Telemetri Servisi
 ├── CorePulse.sln                 # Visual Studio / .NET Solution dosyası
+├── tests/                        # xUnit Birim Test Paketi / Unit Test Suite
 ├── RELEASE_NOTES.md              # Sürüm yayın notları / Bilingual Release Notes
 └── README.md                     # Proje Tanıtım ve Dokümantasyonu / Project Documentation
 ```

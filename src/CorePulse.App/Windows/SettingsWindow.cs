@@ -23,11 +23,15 @@ public sealed class SettingsWindow : Window
     private readonly TelemetryCsvLogger _csvLogger;
     private readonly IReadOnlyList<HardwareCardControl> _cards;
     private readonly int _clickThroughCount;
+    private readonly IReadOnlyList<MainWindow.AlertHistoryEntry> _alertHistory;
+    private readonly Func<bool> _isBenchmarkRunning;
 
     private readonly Action<int> _onPollingChanged;
     private readonly Action<int> _onRetentionChanged;
     private readonly Action<string> _onTrayModeChanged;
     private readonly Action _onToggleCsv;
+    private readonly Action _onToggleBenchmark;
+    private readonly Action _onClearAlertHistory;
     private readonly Action _onCopySummary;
     private readonly Action _onResetPeaks;
     private readonly Action _onUnlockOverlays;
@@ -47,10 +51,14 @@ public sealed class SettingsWindow : Window
         TelemetryCsvLogger csvLogger,
         IReadOnlyList<HardwareCardControl> cards,
         int clickThroughCount,
+        IReadOnlyList<MainWindow.AlertHistoryEntry> alertHistory,
+        Func<bool> isBenchmarkRunning,
         Action<int> onPollingChanged,
         Action<int> onRetentionChanged,
         Action<string> onTrayModeChanged,
         Action onToggleCsv,
+        Action onToggleBenchmark,
+        Action onClearAlertHistory,
         Action onCopySummary,
         Action onResetPeaks,
         Action onUnlockOverlays,
@@ -64,10 +72,14 @@ public sealed class SettingsWindow : Window
         _csvLogger = csvLogger;
         _cards = cards;
         _clickThroughCount = clickThroughCount;
+        _alertHistory = alertHistory;
+        _isBenchmarkRunning = isBenchmarkRunning;
         _onPollingChanged = onPollingChanged;
         _onRetentionChanged = onRetentionChanged;
         _onTrayModeChanged = onTrayModeChanged;
         _onToggleCsv = onToggleCsv;
+        _onToggleBenchmark = onToggleBenchmark;
+        _onClearAlertHistory = onClearAlertHistory;
         _onCopySummary = onCopySummary;
         _onResetPeaks = onResetPeaks;
         _onUnlockOverlays = onUnlockOverlays;
@@ -86,6 +98,7 @@ public sealed class SettingsWindow : Window
         Background = CreateFrozen(0x0D, 0x13, 0x1F);
         WindowChromeHelper.ApplyDarkFramelessChrome(this);
         SourceInitialized += (_, _) => WindowChromeHelper.AttachMinMaxHook(this);
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
 
         var rootBorder = new Border
         {
@@ -272,8 +285,8 @@ public sealed class SettingsWindow : Window
             retPanel);
 
         // 3. System Tray Icon Mode
-        var trayPanel = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (mKey, lbl) in new[] { ("logo", "Logo"), ("cpu_temp", "CPU °C"), ("gpu_temp", "GPU °C") })
+        var trayPanel = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var (mKey, lbl) in new[] { ("logo", "Logo"), ("cpu_temp", "CPU °C"), ("gpu_temp", "GPU °C"), ("cpu_usage", "CPU %"), ("ram_usage", "RAM %") })
         {
             string mode = mKey;
             var btn = MakeBtn(lbl, string.Equals(_settings.TrayIconMode, mode, StringComparison.OrdinalIgnoreCase), () =>
@@ -282,12 +295,12 @@ public sealed class SettingsWindow : Window
                 _onTrayModeChanged(mode);
                 RenderActiveTab();
             });
-            btn.Margin = new Thickness(4, 0, 0, 0);
+            btn.Margin = new Thickness(4, 2, 0, 2);
             trayPanel.Children.Add(btn);
         }
         AddSettingRow(
             Loc.T("🌡️ Sistem Tepsisi İkonu Modu", "🌡️ System Tray Icon Mode"),
-            Loc.T("Görev çubuğu tepsisinde canlı renkli CPU veya GPU °C sayısı gösterir.", "Show color-coded live CPU or GPU °C directly on the taskbar tray."),
+            Loc.T("Görev çubuğu tepsisinde canlı renkli CPU/GPU °C veya CPU/RAM % gösterir.", "Show color-coded live CPU/GPU °C or CPU/RAM % directly on the taskbar tray."),
             trayPanel);
 
         // 4. Rolling Error Log Folder & Size
@@ -319,7 +332,18 @@ public sealed class SettingsWindow : Window
             Loc.T("Tamponlu disk yazımı ile zaman damgalı CPU/GPU/RAM/Ağ verisi kaydeder.", "Records buffered timestamped CPU/GPU/RAM/Net telemetry to CSV."),
             csvBtn);
 
-        // 6. Session Summary & Peaks
+        // 6. Benchmark / Test Session Recorder
+        bool benchOn = _isBenchmarkRunning();
+        var benchBtn = MakeBtn(
+            benchOn ? Loc.T("⏹️ Oturumu Bitir & Raporla", "⏹️ Stop & Copy Report") : Loc.T("⏱️ Test Oturumu Başlat", "⏱️ Start Benchmark"),
+            benchOn,
+            () => { _onToggleBenchmark(); RenderActiveTab(); });
+        AddSettingRow(
+            Loc.T("⏱️ Benchmark / Test Oturumu", "⏱️ Benchmark Session Recorder"),
+            Loc.T("Başlat–Durdur aralığındaki Min/Ort/Max CPU, GPU ve RAM metriklerini ölçüp Markdown raporunu panoya kopyalar.", "Tracks Min/Avg/Max CPU, GPU, and RAM telemetry until stopped and copies a Markdown report."),
+            benchBtn);
+
+        // 7. Session Summary & Peaks
         var peakPanel = new StackPanel { Orientation = Orientation.Horizontal };
         var copyBtn = MakeBtn(Loc.T("📋 Özeti Kopyala", "📋 Copy Summary"), false, () => _onCopySummary());
         copyBtn.Margin = new Thickness(0, 0, 6, 0);
@@ -331,7 +355,21 @@ public sealed class SettingsWindow : Window
             Loc.T("Markdown donanım özetini panoya kopyalar veya oturum tepe değerlerini sıfırlar.", "Copies a Markdown telemetry report or clears recorded session peaks."),
             peakPanel);
 
-        // 7. Click-through unlock (when active)
+        // 8. Global Hotkeys Hint
+        var hkText = new TextBlock
+        {
+            Text = "Ctrl+Alt+H • Ctrl+Alt+U • F5",
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 11.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = ColorGradeHelper.CyanBrush
+        };
+        AddSettingRow(
+            Loc.T("⌨️ Global Kısayollar", "⌨️ Global Hotkeys"),
+            Loc.T("Ctrl+Alt+H: HUD Gizle/Göster • Ctrl+Alt+U: Tıklama Kilidini Aç • F5: Yenile", "Ctrl+Alt+H: Toggle HUDs • Ctrl+Alt+U: Unlock Overlays • F5: Refresh"),
+            hkText);
+
+        // 9. Click-through unlock (when active)
         if (_clickThroughCount > 0)
         {
             var unlockBtn = MakeBtn(Loc.T($"🔓 HUD Kilidini Aç ({_clickThroughCount})", $"🔓 Unlock HUDs ({_clickThroughCount})"), true, () =>
@@ -563,8 +601,66 @@ public sealed class SettingsWindow : Window
             RenderActiveTab();
         });
         resetBtn.HorizontalAlignment = HorizontalAlignment.Right;
-        resetBtn.Margin = new Thickness(0, 8, 0, 0);
+        resetBtn.Margin = new Thickness(0, 8, 0, 14);
         _bodyPanel.Children.Add(resetBtn);
+
+        // Oturum Uyarı Geçmişi (Son 20)
+        var histHeader = new Grid { Margin = new Thickness(0, 4, 0, 6) };
+        histHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        histHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        histHeader.Children.Add(new TextBlock
+        {
+            Text = Loc.T($"🔥 Oturum Uyarı Geçmişi (Son 20 • {_alertHistory.Count})", $"🔥 Session Alert History (Last 20 • {_alertHistory.Count})"),
+            FontSize = 12.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = Brushes.White,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        if (_alertHistory.Count > 0)
+        {
+            var clearHistBtn = MakeBtn(Loc.T("Temizle", "Clear"), false, () =>
+            {
+                _onClearAlertHistory();
+                RenderActiveTab();
+            });
+            Grid.SetColumn(clearHistBtn, 1);
+            histHeader.Children.Add(clearHistBtn);
+        }
+        _bodyPanel.Children.Add(histHeader);
+
+        if (_alertHistory.Count == 0)
+        {
+            _bodyPanel.Children.Add(new TextBlock
+            {
+                Text = Loc.T("Bu oturumda eşik aşımı kaydedilmedi.", "No threshold breaches recorded in this session."),
+                FontStyle = FontStyles.Italic,
+                Foreground = ColorGradeHelper.MutedBrush,
+                Margin = new Thickness(0, 2, 0, 6)
+            });
+        }
+        else
+        {
+            foreach (var entry in _alertHistory)
+            {
+                var hBox = new Border
+                {
+                    Background = CreateFrozen(0x18, 0x0F, 0x16),
+                    BorderBrush = CreateFrozen(0x4C, 0x1D, 0x24),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 5, 10, 5),
+                    Margin = new Thickness(0, 0, 0, 4),
+                    Child = new TextBlock
+                    {
+                        Text = $"{entry.Timestamp:HH:mm:ss}  •  {entry.CardId.ToUpperInvariant()}  •  {entry.Value:F1} >= {entry.Threshold:F0}",
+                        FontFamily = new FontFamily("Consolas"),
+                        FontSize = 11.5,
+                        Foreground = ColorGradeHelper.RoseBrush
+                    }
+                };
+                _bodyPanel.Children.Add(hBox);
+            }
+        }
     }
 
     private void AddSettingRow(string title, string desc, UIElement rightControl)

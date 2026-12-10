@@ -145,6 +145,7 @@ public partial class MainWindow
         };
         card.MoveRequested += (c, delta) => MoveCardOrder(c, delta);
         card.SettingsRequested += c => ShowSingleCardQuickConfig(c);
+        card.AlertTriggered += OnCardAlertTriggered;
 
         _allStandardCards.Add(card);
         _cardById[id] = card;
@@ -250,7 +251,7 @@ public partial class MainWindow
 
     private void BuildCoolingCard()
     {
-        _coolerCard = RegisterCard("cooler", "SOĞUTMA & FANLAR", "COOLING & FANS", "Fan Grubu");
+        _coolerCard = RegisterCard("cooler", "SOĞUTMA & FANLAR", "COOLING & FANS", Loc.T("Fan Grubu", "Fan Group"));
         _coolerBarsHost = new StackPanel();
         _coolerCard.ContentPanel.Children.Add(_coolerBarsHost);
     }
@@ -432,7 +433,7 @@ public partial class MainWindow
         }
 
         // 4. RAM
-        if (TryStr(t, "hw_ram_name", out var ramName)) _ramCard.SetModelTitle(ramName);
+        if (TryStr(t, "hw_ram_name", out var ramName)) _ramCard.SetModelTitle(LocalizeHwTitle(ramName));
         UpdateGauge(_ramTempGauge, t, "ram_temp");
         UpdateGauge(_ramUsageGauge, t, "ram_usage", t.TryGetValue("ram_used", out var ru) && ru.Value != "—" ? $"{ru.Value} GB" : null);
         UpdateBar(_ramUsedBar, t, "ram_used");
@@ -450,7 +451,7 @@ public partial class MainWindow
         _coolerCard.Visibility = hasCooler ? Visibility.Visible : Visibility.Collapsed;
         if (hasCooler)
         {
-            if (TryStr(t, "hw_cooler_name", out var coolerName)) _coolerCard.SetModelTitle(coolerName);
+            if (TryStr(t, "hw_cooler_name", out var coolerName)) _coolerCard.SetModelTitle(LocalizeHwTitle(coolerName));
             SyncCoolingFanRows(t);
         }
 
@@ -765,6 +766,26 @@ public partial class MainWindow
         return double.TryParse(clean, NumberStyles.Any, CultureInfo.InvariantCulture, out double d) ? d : null;
     }
 
+    private static string LocalizeSensorText(string raw)
+    {
+        if (!Loc.IsEn) return raw;
+        return raw switch
+        {
+            "Kapalı" => "Off",
+            "Bağlı Değil" => "Disconnected",
+            _ => raw
+        };
+    }
+
+    private static string LocalizeHwTitle(string raw)
+    {
+        if (!Loc.IsEn) return raw;
+        if (raw == "Fan Grubu") return "Fan Group";
+        if (raw.Contains("Sistem Belleği", StringComparison.Ordinal))
+            return raw.Replace("Sistem Belleği", "System Memory", StringComparison.Ordinal);
+        return raw;
+    }
+
     private static void UpdateGauge(CircularGauge g, IReadOnlyDictionary<string, SensorWebValue> t, string key, string? subText = null)
     {
         if (!t.TryGetValue(key, out var sv) || sv.Value == "—" || sv.Value == "--")
@@ -772,7 +793,8 @@ public partial class MainWindow
             g.UpdateValue("—", 0, null, false, ColorGradeHelper.MutedBrush);
             return;
         }
-        string disp = sv.Unit == "%" ? $"%{sv.Value}" : (string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}");
+        string val = LocalizeSensorText(sv.Value);
+        string disp = sv.Unit == "%" ? $"%{val}" : (string.IsNullOrEmpty(sv.Unit) ? val : $"{val} {sv.Unit}");
         g.UpdateValue(disp, sv.Percent, subText, true, ColorGradeHelper.GetBrushForSensor(key, sv));
     }
 
@@ -783,7 +805,8 @@ public partial class MainWindow
             b.UpdateValue("—", 0, false, ColorGradeHelper.MutedBrush);
             return;
         }
-        string disp = sv.Unit == "%" ? $"%{sv.Value}" : (string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}");
+        string val = LocalizeSensorText(sv.Value);
+        string disp = sv.Unit == "%" ? $"%{val}" : (string.IsNullOrEmpty(sv.Unit) ? val : $"{val} {sv.Unit}");
         b.UpdateValue(disp, sv.Percent, true, ColorGradeHelper.GetBrushForSensor(key, sv));
     }
 
@@ -794,7 +817,8 @@ public partial class MainWindow
             tile.UpdateValue("—", 0, false, ColorGradeHelper.MutedBrush);
             return;
         }
-        string disp = sv.Unit == "%" ? $"%{sv.Value}" : (string.IsNullOrEmpty(sv.Unit) ? sv.Value : $"{sv.Value} {sv.Unit}");
+        string val = LocalizeSensorText(sv.Value);
+        string disp = sv.Unit == "%" ? $"%{val}" : (string.IsNullOrEmpty(sv.Unit) ? val : $"{val} {sv.Unit}");
         tile.UpdateValue(disp, sv.Percent, true, ColorGradeHelper.GetBrushForSensor(key, sv));
     }
 }

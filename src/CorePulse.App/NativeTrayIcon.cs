@@ -216,12 +216,24 @@ public class NativeTrayIcon : IDisposable
         DestroyDynamicIcon();
     }
 
-    public void UpdateDynamicNumberIcon(int? tempC)
+    public void UpdateDynamicNumberIcon(int? value, bool isPercent = false)
     {
-        int displayVal = tempC.HasValue ? Math.Clamp(tempC.Value, 0, 199) : -1;
-        uint fgColor = !tempC.HasValue
-            ? 0xFF94A3B8u
-            : (displayVal < 60 ? 0xFF34D399u : (displayVal < 75 ? 0xFF22D3EEu : (displayVal < 85 ? 0xFFF59E0Bu : 0xFFF43F5Eu)));
+        int displayVal = value.HasValue
+            ? (isPercent ? Math.Clamp(value.Value, 0, 99) : Math.Clamp(value.Value, 0, 199))
+            : -1;
+        uint fgColor;
+        if (!value.HasValue)
+        {
+            fgColor = 0xFF94A3B8u;
+        }
+        else if (isPercent)
+        {
+            fgColor = value.Value < 60 ? 0xFF34D399u : (value.Value < 80 ? 0xFF22D3EEu : (value.Value < 92 ? 0xFFF59E0Bu : 0xFFF43F5Eu));
+        }
+        else
+        {
+            fgColor = displayVal < 60 ? 0xFF34D399u : (displayVal < 75 ? 0xFF22D3EEu : (displayVal < 85 ? 0xFFF59E0Bu : 0xFFF43F5Eu));
+        }
 
         if (_activeIcon == _dynamicIcon &&
             _dynamicIcon != IntPtr.Zero &&

@@ -537,10 +537,10 @@ public class LiveHardwareMonitor : IDisposable
         }
     }
 
-    private void RecordHistoryPoint(string key, float value)
+    internal void RecordHistoryPoint(string key, float value, long? timestampUtcMs = null)
     {
         if (float.IsNaN(value) || float.IsInfinity(value)) return;
-        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long nowMs = timestampUtcMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         lock (_historyLock)
         {
             long cutoffMs = nowMs - _historyRetentionMinutes * 60_000L;

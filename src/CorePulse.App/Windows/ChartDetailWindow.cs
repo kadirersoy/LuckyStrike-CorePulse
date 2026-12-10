@@ -29,6 +29,14 @@ public sealed class ChartDetailWindow : Window
     private readonly TextBox _customMinBox;
     private readonly TextBlock _sampleInfoText;
     private readonly Canvas _chartCanvas;
+    private readonly Line _gridMaxLine;
+    private readonly Line _gridMidLine;
+    private readonly Line _gridMinLine;
+    private readonly TextBlock _yMaxLabel;
+    private readonly TextBlock _yMidLabel;
+    private readonly TextBlock _yMinLabel;
+    private readonly TextBlock _xStartLabel;
+    private readonly TextBlock _xEndLabel;
     private readonly Polygon _areaPolygon;
     private readonly Polyline _linePolyline;
     private readonly Line _hoverLine;
@@ -238,6 +246,14 @@ public sealed class ChartDetailWindow : Window
         };
 
         _chartCanvas = new Canvas { ClipToBounds = true, Background = Brushes.Transparent };
+        _gridMaxLine = CreateGridLine();
+        _gridMidLine = CreateGridLine();
+        _gridMinLine = CreateGridLine();
+        _yMaxLabel = CreateAxisLabel();
+        _yMidLabel = CreateAxisLabel();
+        _yMinLabel = CreateAxisLabel();
+        _xStartLabel = CreateAxisLabel();
+        _xEndLabel = CreateAxisLabel();
         _areaPolygon = new Polygon();
         _linePolyline = new Polyline { StrokeThickness = 2.4, StrokeLineJoin = PenLineJoin.Round };
         _hoverLine = new Line
@@ -265,8 +281,16 @@ public sealed class ChartDetailWindow : Window
             Visibility = Visibility.Collapsed
         };
 
+        _chartCanvas.Children.Add(_gridMaxLine);
+        _chartCanvas.Children.Add(_gridMidLine);
+        _chartCanvas.Children.Add(_gridMinLine);
         _chartCanvas.Children.Add(_areaPolygon);
         _chartCanvas.Children.Add(_linePolyline);
+        _chartCanvas.Children.Add(_yMaxLabel);
+        _chartCanvas.Children.Add(_yMidLabel);
+        _chartCanvas.Children.Add(_yMinLabel);
+        _chartCanvas.Children.Add(_xStartLabel);
+        _chartCanvas.Children.Add(_xEndLabel);
         _chartCanvas.Children.Add(_hoverLine);
         _chartCanvas.Children.Add(_hoverBadge);
         _chartCanvas.SizeChanged += (_, _) => RedrawChart();
@@ -308,6 +332,7 @@ public sealed class ChartDetailWindow : Window
 
         Closed += (_, _) => _refreshTimer.Stop();
         Loaded += (_, _) => RedrawChart();
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
     }
 
     private void ApplyRetention(int mins)
@@ -375,10 +400,18 @@ public sealed class ChartDetailWindow : Window
 
         double w = _chartCanvas.ActualWidth;
         double h = _chartCanvas.ActualHeight;
-        if (w <= 10 || h <= 10 || _drawnSamples.Count < 2)
+        if (w <= 10 || h <= 30 || _drawnSamples.Count < 2)
         {
             _linePolyline.Points = new PointCollection();
             _areaPolygon.Points = new PointCollection();
+            _gridMaxLine.Visibility = Visibility.Collapsed;
+            _gridMidLine.Visibility = Visibility.Collapsed;
+            _gridMinLine.Visibility = Visibility.Collapsed;
+            _yMaxLabel.Text = "";
+            _yMidLabel.Text = "";
+            _yMinLabel.Text = "";
+            _xStartLabel.Text = "";
+            _xEndLabel.Text = "";
             return;
         }
 
@@ -399,25 +432,73 @@ public sealed class ChartDetailWindow : Window
         float range = max - min;
         if (range < 0.1f) { min = Math.Max(0, min - 2); max += 2; range = max - min; }
 
+        const double padTop = 12.0;
+        const double padBottom = 22.0;
+        double plotBottom = Math.Max(padTop + 10, h - padBottom);
+        double plotHeight = plotBottom - padTop;
+        double midY = padTop + plotHeight / 2.0;
+
+        PositionGridLine(_gridMaxLine, padTop, w);
+        PositionGridLine(_gridMidLine, midY, w);
+        PositionGridLine(_gridMinLine, plotBottom, w);
+
+        float midVal = (min + max) * 0.5f;
+        _yMaxLabel.Text = FormatVal(max);
+        _yMidLabel.Text = FormatVal(midVal);
+        _yMinLabel.Text = FormatVal(min);
+        Canvas.SetLeft(_yMaxLabel, 4); Canvas.SetTop(_yMaxLabel, Math.Max(0, padTop - 11));
+        Canvas.SetLeft(_yMidLabel, 4); Canvas.SetTop(_yMidLabel, Math.Max(0, midY - 11));
+        Canvas.SetLeft(_yMinLabel, 4); Canvas.SetTop(_yMinLabel, Math.Max(0, plotBottom - 13));
+
+        string startTs = DateTimeOffset.FromUnixTimeMilliseconds(_drawnSamples[0].TimestampUtcMs).LocalDateTime.ToString("HH:mm:ss");
+        string endTs = DateTimeOffset.FromUnixTimeMilliseconds(_drawnSamples[^1].TimestampUtcMs).LocalDateTime.ToString("HH:mm:ss");
+        _xStartLabel.Text = startTs;
+        _xEndLabel.Text = endTs;
+        Canvas.SetLeft(_xStartLabel, 4); Canvas.SetTop(_xStartLabel, Math.Max(0, h - 14));
+        Canvas.SetLeft(_xEndLabel, Math.Max(4, w - 54)); Canvas.SetTop(_xEndLabel, Math.Max(0, h - 14));
+
         var linePts = new PointCollection(_drawnSamples.Count);
         var polyPts = new PointCollection(_drawnSamples.Count + 2);
-        const double padY = 12.0;
 
         for (int i = 0; i < _drawnSamples.Count; i++)
         {
             double x = _drawnSamples.Count > 1 ? (i / (double)(_drawnSamples.Count - 1)) * w : w;
             double norm = (_drawnSamples[i].Value - min) / range;
-            double y = (h - padY) - norm * (h - padY * 2);
+            double y = plotBottom - norm * plotHeight;
             var p = new Point(x, y);
             linePts.Add(p);
             polyPts.Add(p);
         }
 
-        polyPts.Add(new Point(w, h));
-        polyPts.Add(new Point(0, h));
+        polyPts.Add(new Point(w, plotBottom));
+        polyPts.Add(new Point(0, plotBottom));
 
         _linePolyline.Points = linePts;
         _areaPolygon.Points = polyPts;
+    }
+
+    private static Line CreateGridLine() => new()
+    {
+        Stroke = CreateFrozen(0x1E, 0x29, 0x3B),
+        StrokeThickness = 1,
+        StrokeDashArray = new DoubleCollection { 4, 4 },
+        Visibility = Visibility.Collapsed
+    };
+
+    private static TextBlock CreateAxisLabel() => new()
+    {
+        FontFamily = new FontFamily("Consolas"),
+        FontSize = 10,
+        Foreground = CreateFrozen(0x64, 0x74, 0x8B)
+    };
+
+    private static void PositionGridLine(Line line, double y, double width)
+    {
+        line.X1 = 0;
+        line.X2 = width;
+        line.Y1 = y;
+        line.Y2 = y;
+        line.Visibility = Visibility.Visible;
     }
 
     private void OnChartMouseMove(object sender, MouseEventArgs e)

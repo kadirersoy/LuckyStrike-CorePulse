@@ -16,6 +16,7 @@ namespace CorePulse.App.Windows;
 public sealed class PopoutHudWindow : Window
 {
     private readonly CustomHudConfig _config;
+    private readonly Action<CustomHudConfig>? _onPlacementChanged;
     private readonly ScaleTransform _zoomScale = new(1.0, 1.0);
     private readonly WrapPanel _metricsPanel;
     private readonly Border _rootBorder;
@@ -28,20 +29,31 @@ public sealed class PopoutHudWindow : Window
     public bool IsClickThrough => _isClickThrough;
     public event Action<PopoutHudWindow, bool>? ClickThroughChanged;
 
-    public PopoutHudWindow(CustomHudConfig config, bool autoPin = false)
+    public PopoutHudWindow(CustomHudConfig config, bool autoPin = false, Action<CustomHudConfig>? onPlacementChanged = null)
     {
         _config = config;
+        _onPlacementChanged = onPlacementChanged;
         _opacityLevel = config.Opacity > 0.4 ? config.Opacity : 1.0;
 
         Title = $"CorePulse HUD • {config.Icon} {config.Name}";
-        Width = config.SensorKeys.Count <= 2 ? 320 : 400;
-        Height = config.Style == "compact"
-            ? 95 + config.SensorKeys.Count * 36
-            : (config.SensorKeys.Count <= 2 ? 200 : 320);
+        Width = config.Width is >= 230 ? config.Width.Value : (config.SensorKeys.Count <= 2 ? 320 : 400);
+        Height = config.Height is >= 140
+            ? config.Height.Value
+            : (config.Style == "compact"
+                ? 95 + config.SensorKeys.Count * 36
+                : (config.SensorKeys.Count <= 2 ? 200 : 320));
         MinWidth = 230;
         MinHeight = 140;
         Background = CreateFrozen(0x08, 0x0C, 0x14);
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        if (config.Left.HasValue && config.Top.HasValue)
+        {
+            WindowChromeHelper.RestoreWindowPlacementSafely(this, config.Left, config.Top, Width, Height, isMaximized: false);
+        }
+        else
+        {
+            WindowChromeHelper.ApplyHudCornerPosition(this, config.Position);
+        }
         WindowChromeHelper.ApplyDarkFramelessChrome(this);
 
         SourceInitialized += (_, _) =>
@@ -100,6 +112,7 @@ public sealed class PopoutHudWindow : Window
             bool dimmed = _opacityLevel < 0.99;
             opBtn.Background = dimmed ? CreateFrozen(0x0E, 0x74, 0x90) : CreateFrozen(0x0F, 0x17, 0x2A);
             opBtn.Foreground = dimmed ? Brushes.White : ColorGradeHelper.MutedBrush;
+            PersistHudPlacement();
         });
 
         var ghostBtn = MakeCapBtn("👻", Loc.T("Tıklama Geçirgen Overlay", "Click-Through Overlay"), () =>
@@ -188,6 +201,24 @@ public sealed class PopoutHudWindow : Window
                 opBtn.Foreground = Brushes.White;
             }
         }
+
+        Closing += (_, _) => PersistHudPlacement();
+    }
+
+    private void PersistHudPlacement()
+    {
+        try
+        {
+            if (double.IsNaN(Left) || double.IsNaN(Top) || double.IsNaN(Width) || double.IsNaN(Height))
+                return;
+            _config.Left = Left;
+            _config.Top = Top;
+            _config.Width = Width;
+            _config.Height = Height;
+            _config.Opacity = _opacityLevel;
+            _onPlacementChanged?.Invoke(_config);
+        }
+        catch { }
     }
 
     public void SetClickThrough(bool enabled)
